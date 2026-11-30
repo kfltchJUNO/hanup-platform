@@ -55,13 +55,8 @@ export default function LearnerCorpusPortalPage() {
   const [isInAppBrowser, setIsInAppBrowser] = useState<boolean>(false);
   const [isIosDevice, setIsIosDevice] = useState<boolean>(false);
 
-  // 2. Learner Profile & Passcode Confirmation Gate State
+  // 2. Learner Profile State (Anonymous ID is generated & managed silently in backend)
   const [learner, setLearner] = useState<CorpusLearnerProfile | null>(null);
-  const [newlyIssuedPasscode, setNewlyIssuedPasscode] = useState<string | null>(null);
-  const [passcodeAcknowledged, setPasscodeAcknowledged] = useState<boolean>(false);
-  const [copiedPasscode, setCopiedPasscode] = useState<boolean>(false);
-  const [manualPasscodeInput, setManualPasscodeInput] = useState<string>('');
-  const [showManualPasscodeBox, setShowManualPasscodeBox] = useState<boolean>(false);
 
   // 3. First-Time 8-Metadata Onboarding Form States
   const [ageInput, setAgeInput] = useState<string>('22');
@@ -326,8 +321,6 @@ export default function LearnerCorpusPortalPage() {
       }
 
       setLearner(profile);
-      setNewlyIssuedPasscode(profile.learner_code);
-      setPasscodeAcknowledged(false);
 
       const available = filterAvailableTopicsForLearner(allTopics, profile);
       if (available.length > 0) {
@@ -335,47 +328,11 @@ export default function LearnerCorpusPortalPage() {
       }
     } catch (err: any) {
       setErrorMessage(
-        err?.message || '학습자 패스코드 생성 중 오류가 발생했습니다.'
+        err?.message || '기초 학습자 정보 등록 중 오류가 발생했습니다.'
       );
     } finally {
       setIsRegistering(false);
     }
-  };
-
-  const handleLookupByManualPasscode = async () => {
-    if (!manualPasscodeInput.trim()) return;
-    setIsLoadingInitial(true);
-    setErrorMessage(null);
-    try {
-      const found = await getCorpusLearnerByPasscode(manualPasscodeInput.trim());
-      if (!found) {
-        setErrorMessage(
-          `입력하신 패스코드(${manualPasscodeInput.trim()})를 찾을 수 없습니다. 대소문자를 정확히 확인해 주세요.`
-        );
-        return;
-      }
-      setLearner(found);
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(LOCAL_PASSCODE_KEY, found.learner_code);
-      }
-      const subs = await getSubmissionsByLearnerCode(found.learner_code);
-      setMySubmissions(subs);
-      const available = filterAvailableTopicsForLearner(allTopics, found);
-      if (available.length > 0) {
-        setSelectedTopicId(available[0].topic_id);
-      }
-      setShowManualPasscodeBox(false);
-    } catch (err: any) {
-      setErrorMessage(err?.message || '패스코드 조회 중 오류가 발생했습니다.');
-    } finally {
-      setIsLoadingInitial(false);
-    }
-  };
-
-  const handleCopyPasscode = (code: string) => {
-    navigator.clipboard?.writeText(code);
-    setCopiedPasscode(true);
-    setTimeout(() => setCopiedPasscode(false), 2000);
   };
 
   const availableTopics = learner
@@ -554,75 +511,6 @@ export default function LearnerCorpusPortalPage() {
     );
   };
 
-  // =========================================================================
-  // RENDER 2: Prominent Passcode Confirmation Gate (Right after 1st-time registration)
-  // =========================================================================
-  if (newlyIssuedPasscode && !passcodeAcknowledged) {
-    return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-12">
-        {renderInAppBrowserNotice()}
-        <div className="bg-white rounded-3xl border-2 border-indigo-500 shadow-2xl p-7 sm:p-10 text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-black">
-            <KeyRound className="w-4 h-4 text-indigo-600" />
-            <span>고유 익명 패스코드 발급 완료 (절대 중복되지 않는 나만의 코드)</span>
-          </div>
-
-          <div className="space-y-2">
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900">
-              잠깐! 아래 나만의 패스코드를 꼭 기억(캡처)해 주세요
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              개인정보 보호를 위해 이름 대신 아래 <strong>고유 패스코드</strong>로 모든 글과 선생님의 첨삭 결과가 저장됩니다.
-            </p>
-          </div>
-
-          {/* Huge Passcode Display Box */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-slate-900 text-white space-y-4 shadow-inner">
-            <div className="text-xs text-indigo-300 font-bold uppercase tracking-wider">
-              나의 한국어 작문 코퍼스 패스코드 (My Passcode)
-            </div>
-            <div className="text-3xl sm:text-5xl font-black tracking-widest text-amber-300 font-mono select-all">
-              {newlyIssuedPasscode}
-            </div>
-            <button
-              type="button"
-              onClick={() => handleCopyPasscode(newlyIssuedPasscode)}
-              className="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-black text-xs inline-flex items-center gap-2 transition-colors cursor-pointer"
-            >
-              {copiedPasscode ? (
-                <>
-                  <Check className="w-4 h-4 text-emerald-400" />
-                  <span>패스코드 복사 완료!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" />
-                  <span>패스코드 복사하기</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold leading-relaxed text-left">
-            💡 현재 기기나 동일한 구글 계정으로 접속하면 자동으로 인식되지만, 나중에 다른 기기에서 선생님의 최종 첨삭 결과를 확인할 때 이 패스코드가 필요합니다. 화면을 캡처하거나 메모해 두세요!
-          </div>
-
-          <label className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-300 flex items-start gap-3 text-left cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={passcodeAcknowledged}
-              onChange={(e) => setPasscodeAcknowledged(e.target.checked)}
-              className="w-5 h-5 accent-indigo-600 rounded mt-0.5 shrink-0"
-            />
-            <span className="text-xs sm:text-sm font-black text-slate-900 leading-relaxed">
-              [필수 확인] 나의 패스코드(<strong className="text-indigo-700">{newlyIssuedPasscode}</strong>)를 확인하고 메모(또는 화면 캡처)했으며, 추후 첨삭 결과 확인에 필요하다는 점을 이해했습니다.
-            </span>
-          </label>
-        </div>
-      </div>
-    );
-  }
-
   if (isLoadingInitial) {
     return (
       <div className="max-w-xl mx-auto my-20 p-8 bg-white rounded-3xl border border-slate-200 text-center space-y-3">
@@ -635,7 +523,7 @@ export default function LearnerCorpusPortalPage() {
   }
 
   // =========================================================================
-  // RENDER 3: Not Logged In OR First-Time Learner Onboarding (8 Metadata + IRB)
+  // RENDER 2: Not Logged In OR First-Time Learner Onboarding (8 Metadata + IRB)
   // =========================================================================
   if (!learner) {
     return (
@@ -656,39 +544,6 @@ export default function LearnerCorpusPortalPage() {
             </p>
           </div>
 
-          {/* Passcode Recovery Toggle for Returning Learners on Another Device */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-slate-700 font-bold">
-              이미 발급받은 패스코드(예: <code>JAP2918vf</code>)가 있으신가요?
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowManualPasscodeBox((prev) => !prev)}
-              className="px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-black text-indigo-700 shrink-0 cursor-pointer"
-            >
-              {showManualPasscodeBox ? '입력창 닫기' : '내 패스코드로 바로 불러오기'}
-            </button>
-          </div>
-
-          {showManualPasscodeBox && (
-            <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={manualPasscodeInput}
-                onChange={(e) => setManualPasscodeInput(e.target.value)}
-                placeholder="발급받은 9자리 패스코드 입력 (예: JAP2918vf)"
-                className="flex-1 px-4 py-2.5 rounded-xl border border-indigo-300 bg-white text-xs font-mono font-bold text-slate-900"
-              />
-              <button
-                type="button"
-                onClick={handleLookupByManualPasscode}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs cursor-pointer"
-              >
-                내 글 및 첨삭 결과 조회
-              </button>
-            </div>
-          )}
-
           {errorMessage && (
             <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -699,7 +554,7 @@ export default function LearnerCorpusPortalPage() {
           {!effectiveAuthUid ? (
             <div className="space-y-4 pt-2">
               <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 text-xs leading-relaxed font-medium">
-                <strong>🔒 철저한 익명 보장:</strong> 로그인하신 이메일이나 이름은 글쓰기 데이터에 절대 저장되지 않으며, 재접속 시 내가 쓴 글과 선생님의 첨삭 결과를 안전하게 연결해 주는 용도로만 사용됩니다.
+                <strong>🔒 철저한 익명 보장:</strong> 로그인하신 이메일이나 이름은 연구 데이터에 저장되지 않으며, 재접속 시 내가 쓴 글과 선생님의 첨삭 결과를 자동으로 불러오는 용도로만 안전하게 사용됩니다.
               </div>
               <button
                 type="button"
@@ -740,7 +595,7 @@ export default function LearnerCorpusPortalPage() {
                 {/* 2. 국적 */}
                 <div className="space-y-1.5">
                   <label className="font-black text-slate-700 block">
-                    2. 국적 (패스코드 앞 3자리 약어 생성) <span className="text-rose-600">*</span>
+                    2. 국적 <span className="text-rose-600">*</span>
                   </label>
                   <select
                     value={nationalityCode}
@@ -749,7 +604,7 @@ export default function LearnerCorpusPortalPage() {
                   >
                     {CORPUS_NATIONALITIES.map((nat) => (
                       <option key={nat.code} value={nat.code}>
-                        [{nat.code}] {nat.label}
+                        {nat.label}
                       </option>
                     ))}
                   </select>
@@ -885,7 +740,7 @@ export default function LearnerCorpusPortalPage() {
                   className="w-4 h-4 accent-indigo-600 rounded mt-0.5 shrink-0"
                 />
                 <span className="text-xs text-slate-800 font-bold leading-relaxed">
-                  <strong>[필수 연구 윤리 동의]</strong> 본인이 작성한 한국어 글과 기초 학습자 정보가 개인을 식별할 수 없도록 완전히 익명화(패스코드 처리)되어 한국어 교육 학술 연구 및 학습자 말뭉치 구축에 활용되는 것에 동의합니다.
+                  <strong>[필수 연구 윤리 동의]</strong> 본인이 작성한 한국어 글과 기초 학습자 정보가 개인을 식별할 수 없도록 완전히 익명화되어 한국어 교육 학술 연구 및 학습자 말뭉치 구축에 활용되는 것에 동의합니다.
                 </span>
               </label>
 
@@ -897,11 +752,11 @@ export default function LearnerCorpusPortalPage() {
                 {isRegistering ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>나만의 익명 패스코드 생성 중...</span>
+                    <span>맞춤 주제를 불러오는 중...</span>
                   </>
                 ) : (
                   <>
-                    <span>패스코드 발급받고 글쓰기 시작하기</span>
+                    <span>기초 정보 저장하고 글쓰기 시작하기</span>
                     <ChevronRight className="w-4 h-4" />
                   </>
                 )}
@@ -914,13 +769,13 @@ export default function LearnerCorpusPortalPage() {
   }
 
   // =========================================================================
-  // RENDER 4: Registered Learner Workspace (Tab 1: Write Essay | Tab 2: My Essays & Feedback)
+  // RENDER 3: Registered Learner Workspace (Tab 1: Write Essay | Tab 2: My Essays & Feedback)
   // =========================================================================
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       {renderInAppBrowserNotice()}
 
-      {/* Top Learner Passcode Banner & Tab Switcher */}
+      {/* Top Learner Status Banner & Tab Switcher (No passcode exposed to learner) */}
       <div className="bg-slate-900 text-white rounded-3xl p-5 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -928,31 +783,11 @@ export default function LearnerCorpusPortalPage() {
               {learner.nationality_label} · TOPIK {learner.topik_level}급
             </span>
             <span className="text-xs text-slate-300 font-bold">
-              누적 작성: <strong className="text-white">{mySubmissions.length}편</strong>
+              누적 작성 완료: <strong className="text-amber-300">{mySubmissions.length}편</strong>
             </span>
           </div>
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs text-slate-300 font-bold">내 고유 패스코드:</span>
-            <span className="text-lg sm:text-xl font-black text-amber-300 font-mono tracking-wider">
-              {learner.learner_code}
-            </span>
-            <button
-              type="button"
-              onClick={() => handleCopyPasscode(learner.learner_code)}
-              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-            >
-              {copiedPasscode ? (
-                <>
-                  <Check className="w-3 h-3 text-emerald-400" />
-                  <span>복사됨</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3 h-3" />
-                  <span>복사</span>
-                </>
-              )}
-            </button>
+          <div className="text-sm sm:text-base font-black text-white">
+            한국어 학습자 글쓰기 & 전문가 1:1 첨삭 센터
           </div>
         </div>
 
