@@ -1,0 +1,1477 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  BookOpen,
+  Sparkles,
+  ShieldAlert,
+  CheckCircle2,
+  AlertCircle,
+  Copy,
+  Check,
+  Send,
+  RefreshCw,
+  LogIn,
+  FileText,
+  Award,
+  ExternalLink,
+  KeyRound,
+  ChevronRight,
+  Clock,
+} from 'lucide-react';
+import { useHanUp } from '../../context/HanUpContext';
+import {
+  CorpusLearnerProfile,
+  CorpusTopic,
+  CorpusSubmission,
+} from '../../types/corpus';
+import {
+  CORPUS_NATIONALITIES,
+  CORPUS_LEARNING_CONTEXT_OPTIONS,
+  CORPUS_LEARNING_PURPOSE_OPTIONS,
+  CORPUS_TOPIK_LEVEL_OPTIONS,
+  SENTENCE_ERROR_TAGS,
+  ANALYTIC_RUBRIC_DIMENSIONS,
+  validateKoreanWritingText,
+} from '../../lib/corpus/constants';
+import {
+  getCorpusLearnerByAuthUid,
+  getCorpusLearnerByPasscode,
+  registerCorpusLearnerTransaction,
+  getAllCorpusTopics,
+  filterAvailableTopicsForLearner,
+  submitCorpusEssayTransaction,
+  getSubmissionsByLearnerCode,
+  recordLearnerViewedFeedback,
+  getAllCorpusAdminData,
+} from '../../lib/corpus/db';
+
+const LOCAL_PASSCODE_KEY = 'hanup_corpus_learner_passcode_v1';
+
+export default function LearnerCorpusPortalPage() {
+  const { firebaseUser, currentUser, isLoggedIn, openAuthModal } = useHanUp();
+
+  // 1. In-App Browser Detection & Auto-External Redirect State
+  const [isInAppBrowser, setIsInAppBrowser] = useState<boolean>(false);
+  const [isIosDevice, setIsIosDevice] = useState<boolean>(false);
+
+  // 2. Learner Profile & Passcode Confirmation Gate State
+  const [learner, setLearner] = useState<CorpusLearnerProfile | null>(null);
+  const [newlyIssuedPasscode, setNewlyIssuedPasscode] = useState<string | null>(null);
+  const [passcodeAcknowledged, setPasscodeAcknowledged] = useState<boolean>(false);
+  const [copiedPasscode, setCopiedPasscode] = useState<boolean>(false);
+  const [manualPasscodeInput, setManualPasscodeInput] = useState<string>('');
+  const [showManualPasscodeBox, setShowManualPasscodeBox] = useState<boolean>(false);
+
+  // 3. First-Time 8-Metadata Onboarding Form States
+  const [ageInput, setAgeInput] = useState<string>('22');
+  const [nationalityCode, setNationalityCode] = useState<string>('CHN');
+  const [nativeLanguage, setNativeLanguage] = useState<string>('중국어');
+  const [topikLevel, setTopikLevel] = useState<number>(3);
+  const [studyDurationMonths, setStudyDurationMonths] = useState<string>('12');
+  const [residenceRegion, setResidenceRegion] = useState<'korea' | 'abroad'>('korea');
+  const [learningContext, setLearningContext] =
+    useState<CorpusLearnerProfile['learning_context']>('university_institute');
+  const [learningPurpose, setLearningPurpose] =
+    useState<CorpusLearnerProfile['learning_purpose']>('academic');
+  const [irbConsentChecked, setIrbConsentChecked] = useState<boolean>(false);
+
+  // 4. Topics & Submissions State
+  const [allTopics, setAllTopics] = useState<CorpusTopic[]>([]);
+  const [selectedTopicId, setSelectedTopicId] = useState<string>('');
+  const [mySubmissions, setMySubmissions] = useState<CorpusSubmission[]>([]);
+  const [activeTab, setActiveTab] = useState<'write' | 'history'>('write');
+  const [selectedSubmission, setSelectedSubmission] =
+    useState<CorpusSubmission | null>(null);
+
+  // 5. Writing Editor & 6-Process Metrics State (Silent background tracking)
+  const [essayText, setEssayText] = useState<string>('');
+  const [referenceUsedReport, setReferenceUsedReport] = useState<
+    'none' | 'dictionary_only'
+  >('none');
+  const [pasteBlockedNotice, setPasteBlockedNotice] = useState<string | null>(null);
+
+  // Process metrics refs (silent tracking without pause popup)
+  const topicShownAtMsRef = useRef<number>(Date.now());
+  const firstKeyAtMsRef = useRef<number | null>(null);
+  const planningTimeSecRef = useRef<number>(0);
+  const activeWritingSecRef = useRef<number>(0);
+  const focusLostCountRef = useRef<number>(0);
+  const focusLostDurationSecRef = useRef<number>(0);
+  const lastBlurAtMsRef = useRef<number | null>(null);
+  const backspaceCountRef = useRef<number>(0);
+  const pasteBlockedCountRef = useRef<number>(0);
+  const hasStartedTypingRef = useRef<boolean>(false);
+
+  // 6. Loading & Error States
+  const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
+  const [isRegistering, setIsRegistering] = useState<boolean>(false);
+  const [isSubmittingEssay, setIsSubmittingEssay] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const effectiveAuthUid =
+    firebaseUser?.uid || (isLoggedIn ? currentUser.uid : '');
+
+  // =========================================================================
+  // A. In-App Browser Detection & Automatic Chrome / Samsung Internet Redirect
+  // =========================================================================
+  const triggerExternalBrowserRedirect = (targetUrl?: string) => {
+    if (typeof window === 'undefined') return;
+    const url = targetUrl || window.location.href;
+    const ua = navigator.userAgent || '';
+    const isAndroid = /Android/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+    if (isAndroid) {
+      const noProtocol = url.replace(/^https?:\/\//i, '');
+      const intentChrome = `intent://${noProtocol}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(
+        url
+      )};end`;
+      window.location.href = intentChrome;
+    } else if (isIOS) {
+      window.location.href = `x-safari-${url}`;
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const ua = navigator.userAgent || '';
+    const inAppRegex =
+      /KAKAOTALK|MicroMessenger|WeChat|Instagram|Line\/|NAVER|FBAN|FBAV|DaumApps|EverytimeApp/i;
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    setIsIosDevice(isIOS);
+
+    if (inAppRegex.test(ua)) {
+      setIsInAppBrowser(true);
+      // Android: automatically launch Chrome / Samsung Internet external browser
+      if (/Android/i.test(ua)) {
+        triggerExternalBrowserRedirect(window.location.href);
+      }
+    }
+  }, []);
+
+  // =========================================================================
+  // B. Load Learner Profile (Device Token + Google Auth Mapping) & Topics
+  // =========================================================================
+  const loadPortalData = async (authUid: string) => {
+    setIsLoadingInitial(true);
+    setErrorMessage(null);
+    try {
+      const topicsList = await getAllCorpusTopics();
+      setAllTopics(topicsList);
+
+      let foundLearner: CorpusLearnerProfile | null = null;
+
+      // 1. Check Google / Email Auth UID mapping first
+      if (authUid) {
+        foundLearner = await getCorpusLearnerByAuthUid(authUid);
+      }
+
+      // 2. Fallback: Check device localStorage passcode if present
+      if (!foundLearner && typeof window !== 'undefined') {
+        const cachedCode = window.localStorage.getItem(LOCAL_PASSCODE_KEY);
+        if (cachedCode) {
+          foundLearner = await getCorpusLearnerByPasscode(cachedCode);
+        }
+      }
+
+      if (foundLearner) {
+        setLearner(foundLearner);
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(
+            LOCAL_PASSCODE_KEY,
+            foundLearner.learner_code
+          );
+        }
+        const subs = await getSubmissionsByLearnerCode(foundLearner.learner_code);
+        setMySubmissions(subs);
+
+        const available = filterAvailableTopicsForLearner(topicsList, foundLearner);
+        if (available.length > 0) {
+          setSelectedTopicId(available[0].topic_id);
+        }
+      }
+    } catch (err: any) {
+      setErrorMessage(
+        err?.message || '데이터를 불러오는 중 오류가 발생했습니다.'
+      );
+    } finally {
+      setIsLoadingInitial(false);
+    }
+  };
+
+  useEffect(() => {
+    loadPortalData(effectiveAuthUid);
+  }, [effectiveAuthUid]);
+
+  // =========================================================================
+  // C. Silent Background 6-Process Metrics Tracking (Focus / Blur / Active Time)
+  // =========================================================================
+  const resetProcessMetricsForNewTopic = () => {
+    topicShownAtMsRef.current = Date.now();
+    firstKeyAtMsRef.current = null;
+    planningTimeSecRef.current = 0;
+    activeWritingSecRef.current = 0;
+    focusLostCountRef.current = 0;
+    focusLostDurationSecRef.current = 0;
+    lastBlurAtMsRef.current = null;
+    backspaceCountRef.current = 0;
+    pasteBlockedCountRef.current = 0;
+    hasStartedTypingRef.current = false;
+  };
+
+  useEffect(() => {
+    resetProcessMetricsForNewTopic();
+  }, [selectedTopicId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleBlurOrHide = () => {
+      if (!hasStartedTypingRef.current) return;
+      if (lastBlurAtMsRef.current === null) {
+        focusLostCountRef.current += 1;
+        lastBlurAtMsRef.current = Date.now();
+      }
+    };
+
+    const handleFocusOrShow = () => {
+      if (lastBlurAtMsRef.current !== null) {
+        const awaySec = Math.max(
+          0,
+          Math.round((Date.now() - lastBlurAtMsRef.current) / 1000)
+        );
+        focusLostDurationSecRef.current += awaySec;
+        lastBlurAtMsRef.current = null;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        handleBlurOrHide();
+      } else {
+        handleFocusOrShow();
+      }
+    };
+
+    window.addEventListener('blur', handleBlurOrHide);
+    window.addEventListener('focus', handleFocusOrShow);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // 1-second tick for pure active writing duration (only when visible AND frontmost focused window)
+    const activeTimer = setInterval(() => {
+      if (
+        hasStartedTypingRef.current &&
+        document.visibilityState === 'visible' &&
+        document.hasFocus()
+      ) {
+        activeWritingSecRef.current += 1;
+      }
+    }, 1000);
+
+    return () => {
+      window.removeEventListener('blur', handleBlurOrHide);
+      window.removeEventListener('focus', handleFocusOrShow);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearInterval(activeTimer);
+    };
+  }, []);
+
+  // =========================================================================
+  // D. Handlers: Nationality Select, Registration, Passcode Lookup, Essay Submit
+  // =========================================================================
+  const handleSelectNationality = (code: string) => {
+    setNationalityCode(code);
+    const matched = CORPUS_NATIONALITIES.find((n) => n.code === code);
+    if (matched) {
+      setNativeLanguage(matched.defaultL1);
+    }
+  };
+
+  const handleRegisterLearner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!effectiveAuthUid) {
+      openAuthModal();
+      return;
+    }
+    if (!irbConsentChecked) return;
+
+    const natObj =
+      CORPUS_NATIONALITIES.find((n) => n.code === nationalityCode) ||
+      CORPUS_NATIONALITIES[0];
+    const topikObj =
+      CORPUS_TOPIK_LEVEL_OPTIONS.find((t) => t.level === topikLevel) ||
+      CORPUS_TOPIK_LEVEL_OPTIONS[2];
+
+    setIsRegistering(true);
+    setErrorMessage(null);
+    try {
+      const profile = await registerCorpusLearnerTransaction({
+        authUid: effectiveAuthUid,
+        ageGroupOrBirth: ageInput.trim() || '20대',
+        nationalityCode: natObj.code,
+        nationalityLabel: natObj.label,
+        nativeLanguage: nativeLanguage.trim() || natObj.defaultL1,
+        topikLevel: topikObj.level,
+        topikStatusLabel: topikObj.label,
+        proficiencyBand: topikObj.band,
+        studyDurationMonths: Math.max(1, Number(studyDurationMonths) || 12),
+        residenceRegion,
+        learningContext,
+        learningPurpose,
+      });
+
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(LOCAL_PASSCODE_KEY, profile.learner_code);
+      }
+
+      setLearner(profile);
+      setNewlyIssuedPasscode(profile.learner_code);
+      setPasscodeAcknowledged(false);
+
+      const available = filterAvailableTopicsForLearner(allTopics, profile);
+      if (available.length > 0) {
+        setSelectedTopicId(available[0].topic_id);
+      }
+    } catch (err: any) {
+      setErrorMessage(
+        err?.message || '학습자 패스코드 생성 중 오류가 발생했습니다.'
+      );
+    } finally {
+      setIsRegistering(false);
+    }
+  };
+
+  const handleLookupByManualPasscode = async () => {
+    if (!manualPasscodeInput.trim()) return;
+    setIsLoadingInitial(true);
+    setErrorMessage(null);
+    try {
+      const found = await getCorpusLearnerByPasscode(manualPasscodeInput.trim());
+      if (!found) {
+        setErrorMessage(
+          `입력하신 패스코드(${manualPasscodeInput.trim()})를 찾을 수 없습니다. 대소문자를 정확히 확인해 주세요.`
+        );
+        return;
+      }
+      setLearner(found);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(LOCAL_PASSCODE_KEY, found.learner_code);
+      }
+      const subs = await getSubmissionsByLearnerCode(found.learner_code);
+      setMySubmissions(subs);
+      const available = filterAvailableTopicsForLearner(allTopics, found);
+      if (available.length > 0) {
+        setSelectedTopicId(available[0].topic_id);
+      }
+      setShowManualPasscodeBox(false);
+    } catch (err: any) {
+      setErrorMessage(err?.message || '패스코드 조회 중 오류가 발생했습니다.');
+    } finally {
+      setIsLoadingInitial(false);
+    }
+  };
+
+  const handleCopyPasscode = (code: string) => {
+    navigator.clipboard?.writeText(code);
+    setCopiedPasscode(true);
+    setTimeout(() => setCopiedPasscode(false), 2000);
+  };
+
+  const availableTopics = learner
+    ? filterAvailableTopicsForLearner(allTopics, learner)
+    : [];
+  const currentTopic =
+    availableTopics.find((t) => t.topic_id === selectedTopicId) ||
+    availableTopics[0] ||
+    null;
+
+  const handleSubmitEssay = async () => {
+    if (!learner || !currentTopic) return;
+
+    const validation = validateKoreanWritingText(
+      essayText,
+      currentTopic.min_chars,
+      currentTopic.max_chars
+    );
+    if (!validation.valid) {
+      setErrorMessage(validation.reason || '작문 분량 및 한국어 비율을 확인해 주세요.');
+      return;
+    }
+
+    setIsSubmittingEssay(true);
+    setErrorMessage(null);
+
+    try {
+      // If window was still blurred right before click, finalize away duration
+      if (lastBlurAtMsRef.current !== null) {
+        focusLostDurationSecRef.current += Math.max(
+          0,
+          Math.round((Date.now() - lastBlurAtMsRef.current) / 1000)
+        );
+        lastBlurAtMsRef.current = null;
+      }
+
+      const isMobile =
+        typeof navigator !== 'undefined' &&
+        /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+      const processMetrics = {
+        planning_time_sec: planningTimeSecRef.current,
+        active_writing_sec: Math.max(1, activeWritingSecRef.current),
+        focus_lost_count: focusLostCountRef.current,
+        focus_lost_duration_sec: focusLostDurationSecRef.current,
+        backspace_count: backspaceCountRef.current,
+        paste_blocked_count: pasteBlockedCountRef.current,
+        device_type: isMobile ? ('mobile' as const) : ('desktop' as const),
+        reference_used_self_report: referenceUsedReport,
+      };
+
+      // 1) Run AI 1st-Pass Sentence-by-Sentence Error Annotation & 4-Dimension Rubric
+      const analyzeRes = await fetch('/api/corpus/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rawText: essayText,
+          topicTitle: currentTopic.title,
+          contextIntro: currentTopic.context_intro,
+          guidingQuestions: currentTopic.guiding_questions,
+          topikLevel: learner.topik_level,
+          nativeLanguage: learner.native_language,
+        }),
+      });
+      const analyzeJson = await analyzeRes.json();
+      if (!analyzeRes.ok || !analyzeJson.success) {
+        throw new Error(
+          analyzeJson.error || 'AI 1차 문장 점검 중 오류가 발생했습니다.'
+        );
+      }
+
+      // 2) Atomically save submission, update learner completed_topic_ids & topic quota
+      const { submission, updatedLearner } = await submitCorpusEssayTransaction({
+        learner,
+        topic: currentTopic,
+        rawText: essayText,
+        eojeolCount: validation.eojeolCount,
+        hangulRatio: validation.hangulRatio,
+        processMetrics,
+        aiModelUsed: analyzeJson.ai_model_used || 'gemini-2.5-flash',
+        aiRubricScores: analyzeJson.ai_rubric_scores,
+        aiSentences: analyzeJson.ai_sentences,
+        aiOverallFeedback: analyzeJson.ai_overall_feedback,
+      });
+
+      // 3) Refresh topics & learner state
+      const refreshedTopics = await getAllCorpusTopics();
+      setAllTopics(refreshedTopics);
+      setLearner(updatedLearner);
+      const updatedSubs = [submission, ...mySubmissions];
+      setMySubmissions(updatedSubs);
+      setSelectedSubmission(submission);
+      setEssayText('');
+      resetProcessMetricsForNewTopic();
+
+      const nextAvailable = filterAvailableTopicsForLearner(
+        refreshedTopics,
+        updatedLearner
+      );
+      setSelectedTopicId(nextAvailable[0]?.topic_id || '');
+      setActiveTab('history');
+
+      // 4) Non-blocking email notification to Researcher (ot.helper7@gmail.com)
+      getAllCorpusAdminData()
+        .then((adminData) => {
+          const allSubs = adminData.submissions;
+          const totalSubmittedCount = allSubs.length;
+          const aiGradedCount = allSubs.length;
+          const pendingAdminCount = allSubs.filter(
+            (s) => s.review_status === 'ai_graded_pending_admin'
+          ).length;
+          const adminApprovedCount = allSubs.filter(
+            (s) => s.review_status === 'admin_approved'
+          ).length;
+
+          fetch('/api/corpus/notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              submissionId: submission.submission_id,
+              learnerCode: updatedLearner.learner_code,
+              nationalityLabel: updatedLearner.nationality_label,
+              topikLevel: updatedLearner.topik_level,
+              topicTitle: currentTopic.title,
+              charCount: submission.char_count,
+              totalScore: submission.ai_rubric_scores.total_score,
+              totalSubmittedCount,
+              aiGradedCount,
+              pendingAdminCount,
+              adminApprovedCount,
+            }),
+          }).catch(() => {});
+        })
+        .catch(() => {});
+    } catch (err: any) {
+      setErrorMessage(
+        err?.message || '글을 제출하는 중 오류가 발생했습니다. 다시 시도해 주세요.'
+      );
+    } finally {
+      setIsSubmittingEssay(false);
+    }
+  };
+
+  // =========================================================================
+  // RENDER 1: In-App Browser External Redirect Banner (Always shown at top if in-app)
+  // =========================================================================
+  const renderInAppBrowserNotice = () => {
+    if (!isInAppBrowser) return null;
+    return (
+      <div className="mb-6 p-5 rounded-3xl bg-amber-50 border-2 border-amber-400 text-amber-950 space-y-3 shadow-md">
+        <div className="flex items-start gap-3">
+          <ShieldAlert className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
+          <div className="space-y-1 text-xs sm:text-sm">
+            <div className="font-black text-base">
+              인앱 브라우저(카카오톡·위챗·인스타 등) 접속 안내
+            </div>
+            <p className="leading-relaxed font-medium">
+              앱 내부 브라우저에서는 구글 로그인이 제한됩니다. 아래 버튼을 눌러{' '}
+              <strong>크롬(Chrome), 삼성 인터넷 또는 Safari 외부 브라우저</strong>로 바로 열어주세요!
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => triggerExternalBrowserRedirect()}
+          className="w-full py-3 px-4 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+        >
+          <ExternalLink className="w-4 h-4" />
+          <span>
+            {isIosDevice
+              ? 'Safari 외부 브라우저로 열기 (또는 우측 하단 ⋯ 메뉴 ➔ 다른 브라우저로 열기)'
+              : '크롬(Chrome) / 삼성 인터넷으로 즉시 열기'}
+          </span>
+        </button>
+      </div>
+    );
+  };
+
+  // =========================================================================
+  // RENDER 2: Prominent Passcode Confirmation Gate (Right after 1st-time registration)
+  // =========================================================================
+  if (newlyIssuedPasscode && !passcodeAcknowledged) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-12">
+        {renderInAppBrowserNotice()}
+        <div className="bg-white rounded-3xl border-2 border-indigo-500 shadow-2xl p-7 sm:p-10 text-center space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-black">
+            <KeyRound className="w-4 h-4 text-indigo-600" />
+            <span>고유 익명 패스코드 발급 완료 (절대 중복되지 않는 나만의 코드)</span>
+          </div>
+
+          <div className="space-y-2">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+              잠깐! 아래 나만의 패스코드를 꼭 기억(캡처)해 주세요
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              개인정보 보호를 위해 이름 대신 아래 <strong>고유 패스코드</strong>로 모든 글과 선생님의 첨삭 결과가 저장됩니다.
+            </p>
+          </div>
+
+          {/* Huge Passcode Display Box */}
+          <div className="p-6 sm:p-8 rounded-3xl bg-slate-900 text-white space-y-4 shadow-inner">
+            <div className="text-xs text-indigo-300 font-bold uppercase tracking-wider">
+              나의 한국어 작문 코퍼스 패스코드 (My Passcode)
+            </div>
+            <div className="text-3xl sm:text-5xl font-black tracking-widest text-amber-300 font-mono select-all">
+              {newlyIssuedPasscode}
+            </div>
+            <button
+              type="button"
+              onClick={() => handleCopyPasscode(newlyIssuedPasscode)}
+              className="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-black text-xs inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              {copiedPasscode ? (
+                <>
+                  <Check className="w-4 h-4 text-emerald-400" />
+                  <span>패스코드 복사 완료!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4" />
+                  <span>패스코드 복사하기</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold leading-relaxed text-left">
+            💡 현재 기기나 동일한 구글 계정으로 접속하면 자동으로 인식되지만, 나중에 다른 기기에서 선생님의 최종 첨삭 결과를 확인할 때 이 패스코드가 필요합니다. 화면을 캡처하거나 메모해 두세요!
+          </div>
+
+          <label className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-300 flex items-start gap-3 text-left cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={passcodeAcknowledged}
+              onChange={(e) => setPasscodeAcknowledged(e.target.checked)}
+              className="w-5 h-5 accent-indigo-600 rounded mt-0.5 shrink-0"
+            />
+            <span className="text-xs sm:text-sm font-black text-slate-900 leading-relaxed">
+              [필수 확인] 나의 패스코드(<strong className="text-indigo-700">{newlyIssuedPasscode}</strong>)를 확인하고 메모(또는 화면 캡처)했으며, 추후 첨삭 결과 확인에 필요하다는 점을 이해했습니다.
+            </span>
+          </label>
+        </div>
+      </div>
+    );
+  }
+
+  if (isLoadingInitial) {
+    return (
+      <div className="max-w-xl mx-auto my-20 p-8 bg-white rounded-3xl border border-slate-200 text-center space-y-3">
+        <RefreshCw className="w-7 h-7 text-indigo-600 animate-spin mx-auto" />
+        <p className="text-xs font-bold text-slate-600">
+          한국어 작문 및 전문가 첨삭 환경을 준비하고 있습니다...
+        </p>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // RENDER 3: Not Logged In OR First-Time Learner Onboarding (8 Metadata + IRB)
+  // =========================================================================
+  if (!learner) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+        {renderInAppBrowserNotice()}
+
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-6 sm:p-9 space-y-6">
+          <div className="space-y-2 border-b border-slate-100 pb-5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-black">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+              <span>한국어 글쓰기 AI 즉시 점검 & 전문가 선생님 1:1 첨삭</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
+              한국어 학습자 글쓰기 & 전문가 첨삭 센터
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              내 한국어 급수에 맞는 주제로 글을 작성하면 <strong>AI 1차 즉시 피드백</strong>에 이어 <strong>한국어교육 전문가 선생님의 문장별 정밀 첨삭</strong>을 무료로 받아보실 수 있습니다.
+            </p>
+          </div>
+
+          {/* Passcode Recovery Toggle for Returning Learners on Another Device */}
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-slate-700 font-bold">
+              이미 발급받은 패스코드(예: <code>JAP2918vf</code>)가 있으신가요?
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowManualPasscodeBox((prev) => !prev)}
+              className="px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-black text-indigo-700 shrink-0 cursor-pointer"
+            >
+              {showManualPasscodeBox ? '입력창 닫기' : '내 패스코드로 바로 불러오기'}
+            </button>
+          </div>
+
+          {showManualPasscodeBox && (
+            <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={manualPasscodeInput}
+                onChange={(e) => setManualPasscodeInput(e.target.value)}
+                placeholder="발급받은 9자리 패스코드 입력 (예: JAP2918vf)"
+                className="flex-1 px-4 py-2.5 rounded-xl border border-indigo-300 bg-white text-xs font-mono font-bold text-slate-900"
+              />
+              <button
+                type="button"
+                onClick={handleLookupByManualPasscode}
+                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs cursor-pointer"
+              >
+                내 글 및 첨삭 결과 조회
+              </button>
+            </div>
+          )}
+
+          {errorMessage && (
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          {!effectiveAuthUid ? (
+            <div className="space-y-4 pt-2">
+              <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 text-xs leading-relaxed font-medium">
+                <strong>🔒 철저한 익명 보장:</strong> 로그인하신 이메일이나 이름은 글쓰기 데이터에 절대 저장되지 않으며, 재접속 시 내가 쓴 글과 선생님의 첨삭 결과를 안전하게 연결해 주는 용도로만 사용됩니다.
+              </div>
+              <button
+                type="button"
+                onClick={openAuthModal}
+                className="w-full py-4 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Google 계정(또는 이메일)으로 1초 시작하기</span>
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleRegisterLearner} className="space-y-5 pt-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm sm:text-base font-black text-slate-900">
+                  최초 1회 기초 학습자 정보 입력 (내 수준에 맞는 주제 자동 배정용)
+                </h2>
+                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                  ● 로그인 연결됨
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                {/* 1. 나이 */}
+                <div className="space-y-1.5">
+                  <label className="font-black text-slate-700 block">
+                    1. 나이 (만 나이 또는 출생연도) <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={ageInput}
+                    onChange={(e) => setAgeInput(e.target.value)}
+                    placeholder="예: 22세 또는 2004년생"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                  />
+                </div>
+
+                {/* 2. 국적 */}
+                <div className="space-y-1.5">
+                  <label className="font-black text-slate-700 block">
+                    2. 국적 (패스코드 앞 3자리 약어 생성) <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    value={nationalityCode}
+                    onChange={(e) => handleSelectNationality(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                  >
+                    {CORPUS_NATIONALITIES.map((nat) => (
+                      <option key={nat.code} value={nat.code}>
+                        [{nat.code}] {nat.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 3. 모국어(L1) */}
+                <div className="space-y-1.5">
+                  <label className="font-black text-slate-700 block">
+                    3. 모국어 (제1언어) <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={nativeLanguage}
+                    onChange={(e) => setNativeLanguage(e.target.value)}
+                    placeholder="예: 일본어, 중국어, 베트남어, 영어"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                  />
+                </div>
+
+                {/* 4. 보유 TOPIK 급수 */}
+                <div className="space-y-1.5">
+                  <label className="font-black text-slate-700 block">
+                    4. 현재 TOPIK 급수 (또는 본인 한국어 수준) <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    value={topikLevel}
+                    onChange={(e) => setTopikLevel(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                  >
+                    {CORPUS_TOPIK_LEVEL_OPTIONS.map((opt) => (
+                      <option key={opt.level} value={opt.level}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 5. 한국어 총 학습 기간 (개월) */}
+                <div className="space-y-1.5">
+                  <label className="font-black text-slate-700 block">
+                    5. 총 한국어 학습 기간 (개월 수) <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={240}
+                    required
+                    value={studyDurationMonths}
+                    onChange={(e) => setStudyDurationMonths(e.target.value)}
+                    placeholder="예: 12 (1년인 경우 12 입력)"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                  />
+                </div>
+
+                {/* 6. 현재 거주지 */}
+                <div className="space-y-1.5">
+                  <label className="font-black text-slate-700 block">
+                    6. 현재 거주지 <span className="text-rose-600">*</span>
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: 'korea' as const, label: '🇰🇷 한국 거주 중' },
+                      { id: 'abroad' as const, label: '🌏 해외 거주 중' },
+                    ].map((reg) => (
+                      <button
+                        key={reg.id}
+                        type="button"
+                        onClick={() => setResidenceRegion(reg.id)}
+                        className={`py-2.5 px-3 rounded-xl font-black border cursor-pointer ${
+                          residenceRegion === reg.id
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-white text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        {reg.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 7. 학습 맥락 (소속) */}
+                <div className="space-y-1.5">
+                  <label className="font-black text-slate-700 block">
+                    7. 현재 한국어 학습 기관/맥락 <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    value={learningContext}
+                    onChange={(e) =>
+                      setLearningContext(
+                        e.target.value as CorpusLearnerProfile['learning_context']
+                      )
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                  >
+                    {CORPUS_LEARNING_CONTEXT_OPTIONS.map((ctx) => (
+                      <option key={ctx.id} value={ctx.id}>
+                        {ctx.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* 8. 주된 학습 목적 */}
+                <div className="space-y-1.5">
+                  <label className="font-black text-slate-700 block">
+                    8. 주된 한국어 학습 목적 <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    value={learningPurpose}
+                    onChange={(e) =>
+                      setLearningPurpose(
+                        e.target.value as CorpusLearnerProfile['learning_purpose']
+                      )
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                  >
+                    {CORPUS_LEARNING_PURPOSE_OPTIONS.map((purp) => (
+                      <option key={purp.id} value={purp.id}>
+                        {purp.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* IRB 약식 동의 */}
+              <label className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={irbConsentChecked}
+                  onChange={(e) => setIrbConsentChecked(e.target.checked)}
+                  className="w-4 h-4 accent-indigo-600 rounded mt-0.5 shrink-0"
+                />
+                <span className="text-xs text-slate-800 font-bold leading-relaxed">
+                  <strong>[필수 연구 윤리 동의]</strong> 본인이 작성한 한국어 글과 기초 학습자 정보가 개인을 식별할 수 없도록 완전히 익명화(패스코드 처리)되어 한국어 교육 학술 연구 및 학습자 말뭉치 구축에 활용되는 것에 동의합니다.
+                </span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={!irbConsentChecked || isRegistering}
+                className="w-full py-4 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md cursor-pointer"
+              >
+                {isRegistering ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>나만의 익명 패스코드 생성 중...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>패스코드 발급받고 글쓰기 시작하기</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // RENDER 4: Registered Learner Workspace (Tab 1: Write Essay | Tab 2: My Essays & Feedback)
+  // =========================================================================
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      {renderInAppBrowserNotice()}
+
+      {/* Top Learner Passcode Banner & Tab Switcher */}
+      <div className="bg-slate-900 text-white rounded-3xl p-5 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-[11px] font-black">
+              {learner.nationality_label} · TOPIK {learner.topik_level}급
+            </span>
+            <span className="text-xs text-slate-300 font-bold">
+              누적 작성: <strong className="text-white">{mySubmissions.length}편</strong>
+            </span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs text-slate-300 font-bold">내 고유 패스코드:</span>
+            <span className="text-lg sm:text-xl font-black text-amber-300 font-mono tracking-wider">
+              {learner.learner_code}
+            </span>
+            <button
+              type="button"
+              onClick={() => handleCopyPasscode(learner.learner_code)}
+              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              {copiedPasscode ? (
+                <>
+                  <Check className="w-3 h-3 text-emerald-400" />
+                  <span>복사됨</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" />
+                  <span>복사</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 bg-white/10 p-1.5 rounded-2xl self-start sm:self-center">
+          <button
+            type="button"
+            onClick={() => setActiveTab('write')}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              activeTab === 'write'
+                ? 'bg-amber-400 text-slate-950 shadow-xs'
+                : 'text-slate-200 hover:text-white'
+            }`}
+          >
+            ✍️ 새 글 작성하기 ({availableTopics.length}개 주제 가능)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('history');
+              if (!selectedSubmission && mySubmissions.length > 0) {
+                setSelectedSubmission(mySubmissions[0]);
+              }
+            }}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              activeTab === 'history'
+                ? 'bg-amber-400 text-slate-950 shadow-xs'
+                : 'text-slate-200 hover:text-white'
+            }`}
+          >
+            📬 내가 쓴 글 & 첨삭 결과 ({mySubmissions.length})
+          </button>
+        </div>
+      </div>
+
+      {errorMessage && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* TAB 1: WRITE NEW ESSAY (Scheme C Level-Matched Topics + No-Paste) */}
+      {/* ================================================================= */}
+      {activeTab === 'write' && (
+        <div className="space-y-6">
+          {/* Mandatory Pre-Writing No Copy/Paste Notice */}
+          <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 text-xs sm:text-sm font-bold flex items-start gap-3">
+            <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <strong>[작성 전 필수 안내: 복사·붙여넣기 불가]</strong> 정확한 한국어 실력 진단과 학술 말뭉치 구축을 위해 본 작성창에서는 외부 텍스트(번역기, 메모장 등)의 <strong>복사·붙여넣기(Ctrl+V)가 전면 차단</strong>됩니다. 처음부터 끝까지 직접 타이핑하여 작성해 주세요.
+            </div>
+          </div>
+
+          {availableTopics.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-4">
+              <Award className="w-12 h-12 text-emerald-600 mx-auto" />
+              <h2 className="text-lg font-black text-slate-900">
+                현재 급수({learner.topik_level}급)에 열려 있는 모든 주제를 작성 완료하셨습니다!
+              </h2>
+              <p className="text-xs text-slate-600">
+                [내가 쓴 글 & 첨삭 결과] 탭에서 내가 작성한 글과 선생님의 정밀 첨삭 결과를 확인해 보세요.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('history')}
+                className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-black text-xs cursor-pointer"
+              >
+                내가 쓴 글 & 첨삭 결과 보러 가기
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Level-Matched Topic Selector (Excludes already written topics!) */}
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5">
+                    <BookOpen className="w-4 h-4 text-indigo-600" />
+                    <span>
+                      내 수준({currentTopic?.target_levels_label}) 맞춤 작문 주제 선택 (미작성 주제 {availableTopics.length}개)
+                    </span>
+                  </label>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    ※ 이미 작성해 제출한 주제는 자동으로 목록에서 제외됩니다
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {availableTopics.map((t) => {
+                    const isSelected = currentTopic?.topic_id === t.topic_id;
+                    return (
+                      <button
+                        key={t.topic_id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedTopicId(t.topic_id);
+                          setEssayText('');
+                        }}
+                        className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                            : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-white'
+                        }`}
+                      >
+                        <div className="text-[11px] font-black opacity-85">
+                          {t.genre_label} · 권장 {t.min_chars}~{t.max_chars}자
+                        </div>
+                        <div className="text-xs sm:text-sm font-black mt-0.5">
+                          {t.title}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Topic Standard Prompt Card ([2줄 맥락 도입 + 3개 하위 질문 가이드]) */}
+                {currentTopic && (
+                  <div className="mt-4 p-5 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white text-[11px] font-black">
+                        {currentTopic.target_levels_label} · {currentTopic.genre_label}
+                      </span>
+                      <span className="text-xs font-black text-indigo-900">
+                        권장 분량: {currentTopic.min_chars}자 ~ {currentTopic.max_chars}자
+                      </span>
+                    </div>
+
+                    <h3 className="text-base sm:text-lg font-black text-slate-900">
+                      주제: {currentTopic.title}
+                    </h3>
+
+                    <p className="text-xs sm:text-sm text-slate-800 font-bold leading-relaxed">
+                      {currentTopic.context_intro}
+                    </p>
+
+                    <div className="p-3.5 rounded-xl bg-white border border-indigo-100 space-y-1.5 text-xs text-slate-800">
+                      <div className="font-black text-indigo-950">
+                        [글에 꼭 들어가야 할 3가지 내용]
+                      </div>
+                      {currentTopic.guiding_questions.map((q, idx) => (
+                        <div key={idx} className="font-medium leading-relaxed">
+                          <strong className="text-indigo-600 mr-1.5">
+                            질문 {idx + 1}.
+                          </strong>
+                          {q}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Editor Card with Paste Blocking & Keystroke Process Tracking */}
+              {currentTopic && (
+                <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-xs">
+                  {pasteBlockedNotice && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-black flex items-center justify-between">
+                      <span>🚫 {pasteBlockedNotice}</span>
+                      <button
+                        type="button"
+                        onClick={() => setPasteBlockedNotice(null)}
+                        className="text-rose-500 hover:text-rose-700 font-black"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+
+                  <textarea
+                    rows={13}
+                    value={essayText}
+                    onChange={(e) => {
+                      if (!hasStartedTypingRef.current) {
+                        hasStartedTypingRef.current = true;
+                        firstKeyAtMsRef.current = Date.now();
+                        planningTimeSecRef.current = Math.max(
+                          1,
+                          Math.round(
+                            (Date.now() - topicShownAtMsRef.current) / 1000
+                          )
+                        );
+                      }
+                      setEssayText(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Backspace' || e.key === 'Delete') {
+                        backspaceCountRef.current += 1;
+                      }
+                    }}
+                    onPaste={(e) => {
+                      e.preventDefault();
+                      pasteBlockedCountRef.current += 1;
+                      setPasteBlockedNotice(
+                        '본 작성창에서는 복사·붙여넣기가 차단되어 있습니다. 직접 키보드로 입력해 주세요.'
+                      );
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      pasteBlockedCountRef.current += 1;
+                      setPasteBlockedNotice(
+                        '외부 텍스트 끌어다 놓기(드롭)가 차단되어 있습니다. 직접 입력해 주세요.'
+                      );
+                    }}
+                    disabled={isSubmittingEssay}
+                    placeholder={`위 3가지 질문에 대한 답이 포함되도록 ${currentTopic.min_chars}자 이상 직접 작성해 주세요.`}
+                    className="w-full p-4 sm:p-5 rounded-2xl border border-slate-300 bg-[#fcfaf2] text-xs sm:text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+
+                  {/* Self-report dictionary check & Character count */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span
+                          className={`px-3 py-1 rounded-xl font-black ${
+                            essayText.trim().length >= currentTopic.min_chars &&
+                            essayText.trim().length <= currentTopic.max_chars
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          현재 글자 수: {essayText.length}자
+                        </span>
+                        <span className="text-slate-500">
+                          (최소 {currentTopic.min_chars}자 ~ 권장 {currentTopic.max_chars}자)
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-3 text-xs text-slate-600">
+                        <span className="font-bold">사전 참고 여부:</span>
+                        <label className="inline-flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="refUsed"
+                            checked={referenceUsedReport === 'none'}
+                            onChange={() => setReferenceUsedReport('none')}
+                          />
+                          <span>사전 없이 혼자 작성함</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="refUsed"
+                            checked={referenceUsedReport === 'dictionary_only'}
+                            onChange={() =>
+                              setReferenceUsedReport('dictionary_only')
+                            }
+                          />
+                          <span>모르는 단어만 사전 검색함</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleSubmitEssay}
+                      disabled={
+                        isSubmittingEssay ||
+                        essayText.trim().length < currentTopic.min_chars
+                      }
+                      className="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                    >
+                      {isSubmittingEssay ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          <span>AI 1차 문장 점검 및 선생님 검수 요청 중...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="w-4 h-4" />
+                          <span>작문 제출 및 AI 점검 · 선생님 첨삭 신청</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* TAB 2: MY SUBMITTED ESSAYS & AI / EXPERT FEEDBACK VIEW            */}
+      {/* ================================================================= */}
+      {activeTab === 'history' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left: My Submissions List (4 cols) */}
+          <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+            <h2 className="text-sm font-black text-slate-900 flex items-center gap-1.5 border-b border-slate-100 pb-3">
+              <FileText className="w-4 h-4 text-indigo-600" />
+              <span>내가 작성한 글 목록 ({mySubmissions.length}편)</span>
+            </h2>
+
+            {mySubmissions.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400 space-y-2">
+                <p>아직 제출한 글이 없습니다.</p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('write')}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-black text-xs"
+                >
+                  첫 글 작성하러 가기
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {mySubmissions.map((sub) => {
+                  const isSelected =
+                    selectedSubmission?.submission_id === sub.submission_id;
+                  const isApproved = sub.review_status === 'admin_approved';
+                  return (
+                    <button
+                      key={sub.submission_id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubmission(sub);
+                        recordLearnerViewedFeedback(
+                          sub.submission_id,
+                          sub.learner_view_count
+                        );
+                      }}
+                      className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1.5 ${
+                        isSelected
+                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                          : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-black">
+                        <span>
+                          #{sub.submission_seq}회차 · {sub.submission_id}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] ${
+                            isApproved
+                              ? isSelected
+                                ? 'bg-amber-300 text-slate-950'
+                                : 'bg-emerald-100 text-emerald-800'
+                              : isSelected
+                              ? 'bg-white/20 text-white'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {isApproved
+                            ? '✓ 선생님 최종 첨삭 완료'
+                            : '⏳ AI 1차 완료 · 선생님 확인중'}
+                        </span>
+                      </div>
+                      <div className="text-xs font-black truncate">
+                        {sub.topic_snapshot.title}
+                      </div>
+                      <div className="text-[11px] opacity-80 flex items-center justify-between">
+                        <span>{sub.char_count}자</span>
+                        <span>
+                          총점 {sub.final_rubric_scores.total_score}/100점
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Detailed Rubric + Sentence-by-Sentence Error & Correction View (8 cols) */}
+          <div className="lg:col-span-8 space-y-5">
+            {!selectedSubmission ? (
+              <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center text-xs text-slate-400">
+                좌측 목록에서 확인할 글을 선택해 주세요.
+              </div>
+            ) : (
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-7 space-y-6 shadow-xs">
+                {/* Status & Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-xs font-black font-mono">
+                        작문 번호: {selectedSubmission.submission_id}
+                      </span>
+                      {selectedSubmission.review_status === 'admin_approved' ? (
+                        <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>한국어교육 전문가 최종 검수·첨삭 완료</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
+                          <Clock className="w-3.5 h-3.5 text-amber-700" />
+                          <span>AI 1차 즉시 점검 결과 (전문가 선생님 2차 정밀 검수 대기중)</span>
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base sm:text-lg font-black text-slate-900">
+                      {selectedSubmission.topic_snapshot.title}
+                    </h3>
+                  </div>
+
+                  <div className="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-center">
+                    <div className="text-[10px] font-bold text-indigo-200">
+                      종합 점수
+                    </div>
+                    <div className="text-xl font-black">
+                      {selectedSubmission.final_rubric_scores.total_score}
+                      <span className="text-xs font-normal">/100</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4-Dimension Analytic Rubric Score Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {ANALYTIC_RUBRIC_DIMENSIONS.map((dim) => {
+                    const score =
+                      selectedSubmission.final_rubric_scores[dim.key];
+                    return (
+                      <div
+                        key={dim.key}
+                        className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1"
+                      >
+                        <div className="text-[11px] font-black text-slate-600">
+                          {dim.title}
+                        </div>
+                        <div className="text-base font-black text-indigo-700">
+                          {score} <span className="text-xs text-slate-400">/ 25점</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Overall Feedback Box */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
+                  <div className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-indigo-600" />
+                    <span>
+                      {selectedSubmission.review_status === 'admin_approved'
+                        ? '선생님의 종합 첨삭 코멘트'
+                        : 'AI 작문 교사의 1차 종합 코멘트'}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
+                    {selectedSubmission.expert_overall_feedback}
+                  </p>
+                </div>
+
+                {/* Sentence-by-Sentence Error Tags & Dual Correction Table */}
+                <div className="space-y-3">
+                  <h4 className="text-sm font-black text-slate-900">
+                    문장별 정밀 첨삭 (원문 ➔ 최소 문법 교정 ➔ 자연스러운 한국어 표현)
+                  </h4>
+
+                  <div className="space-y-3">
+                    {selectedSubmission.final_sentences.map((sent) => (
+                      <div
+                        key={sent.sentence_index}
+                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-black text-slate-900">
+                            문장 S{sent.sentence_index}
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {sent.error_tags.length === 0 ? (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px]">
+                                ✓ 오류 없음 (정확한 문장)
+                              </span>
+                            ) : (
+                              sent.error_tags.map((code) => {
+                                const tagMeta = SENTENCE_ERROR_TAGS.find(
+                                  (t) => t.code === code
+                                );
+                                return (
+                                  <span
+                                    key={code}
+                                    className={`px-2 py-0.5 rounded-full border font-black text-[10px] ${
+                                      tagMeta?.badgeClass ||
+                                      'bg-rose-100 text-rose-800'
+                                    }`}
+                                  >
+                                    {tagMeta?.shortLabel || code}
+                                  </span>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700">
+                            <span className="font-black text-slate-500 mr-2">
+                              [내가 쓴 문장]
+                            </span>
+                            {sent.original_sentence}
+                          </div>
+                          <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-slate-900">
+                            <span className="font-black text-amber-800 mr-2">
+                              [문법·맞춤법 교정]
+                            </span>
+                            {sent.minimal_corrected_sentence}
+                          </div>
+                          <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-indigo-950">
+                            <span className="font-black text-indigo-700 mr-2">
+                              [자연스러운 추천 표현]
+                            </span>
+                            {sent.natural_upgraded_sentence}
+                          </div>
+                        </div>
+
+                        {sent.explanation_ko && (
+                          <div className="text-[11px] text-slate-600 font-medium pl-1">
+                            💡 <strong>첨삭 설명:</strong> {sent.explanation_ko}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

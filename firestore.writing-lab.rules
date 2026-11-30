@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // =========================================================================
-    // [SSCI 학술 연구 모듈: writing-lab 전용 격리 보안 규칙]
+    // [한업(HanUp) 학술 연구 전용 통합 보안 규칙: writing-lab + corpus]
     // Firebase Console -> Firestore Database -> Rules 탭에 붙여넣어 게시(Publish)하세요.
     // =========================================================================
 
@@ -20,21 +20,20 @@ service cloud.firestore {
       );
     }
 
-    // 본인 participant_code 소유 여부 검증 (research_participants_pii 문서의 user_id 대조)
+    // =========================================================================
+    // PART A. 4주 비대면 논증 작문 클리닉 (writing-lab) 컬렉션 규칙
+    // =========================================================================
     function isOwnerOfParticipantCode(participantCode) {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/research_participants_pii/$(participantCode)) &&
         get(/databases/$(database)/documents/research_participants_pii/$(participantCode)).data.user_id == request.auth.uid;
     }
 
-    // 0. 익명 참여자 코드(P001~) 순차 채번 카운터 (runTransaction 전용)
     match /research_meta/writing_lab_counter {
       allow read, write: if isSignedIn();
     }
 
-    // 1. 개인정보 및 IRB 전자 동의 테이블 (4주 종료 및 보상 지급 후 즉시 파기 대상)
     match /research_participants_pii/{participantCode} {
-      // 본인(user_id 일치) 조회·생성 허용, 연구책임자 전체 조회·수정(report_sent, reward_sent)·파기 허용
       allow read: if isMasterAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
       allow create: if isSignedIn()
         && request.resource.data.user_id == request.auth.uid
@@ -42,17 +41,42 @@ service cloud.firestore {
       allow update, delete: if isMasterAdmin();
     }
 
-    // 2. 사전·사후 설문 응답 테이블 (익명 코드로 영구 보존)
     match /research_surveys/{surveyId} {
       allow read: if isMasterAdmin() || isOwnerOfParticipantCode(resource.data.participant_code);
       allow create, update: if isMasterAdmin() || isOwnerOfParticipantCode(request.resource.data.participant_code);
       allow delete: if isMasterAdmin();
     }
 
-    // 3. 주차별 작문 및 AI 피드백 로그 테이블 (핵심 분석 데이터)
     match /writing_sessions/{sessionId} {
       allow read: if isMasterAdmin() || isOwnerOfParticipantCode(resource.data.participant_code);
       allow create, update: if isMasterAdmin() || isOwnerOfParticipantCode(request.resource.data.participant_code);
+      allow delete: if isMasterAdmin();
+    }
+
+    // =========================================================================
+    // PART B. 한국어 학습자 대규모 작문 말뭉치 (corpus) 컬렉션 규칙
+    // =========================================================================
+    // 1. 구글/이메일 UID ⇄ 익명 패스코드(JAP2918vf) 물리적 분리 매핑
+    match /corpus_auth_map/{authUid} {
+      allow read, write: if isMasterAdmin() || (isSignedIn() && request.auth.uid == authUid);
+    }
+
+    // 2. 익명 학습자 기초 메타데이터 (PII 미포함)
+    match /corpus_learners/{learnerCode} {
+      allow read, create, update: if isSignedIn();
+      allow delete: if isMasterAdmin();
+    }
+
+    // 3. 12대 표준 주제 및 커스텀 주제 풀 (목표 편수 도달 시 자동 카운트 반영 허용)
+    match /corpus_topics/{topicId} {
+      allow read: if true;
+      allow create, update: if isSignedIn();
+      allow delete: if isMasterAdmin();
+    }
+
+    // 4. 작문 제출 및 다중 레이어(원문·AI·전문가 문장별 오류 주석) 코퍼스 데이터
+    match /corpus_submissions/{submissionId} {
+      allow read, create, update: if isSignedIn();
       allow delete: if isMasterAdmin();
     }
   }
