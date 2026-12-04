@@ -62,42 +62,42 @@ export const MOCK_SERIES: HanUpSeries[] = [
     seriesId: 'hanup_topik_master',
     category: 'topik',
     code: 'hanup_topik_master',
-    stageName: '완성편 (4~6급)',
-    titleKo: '한업 TOPIK 완성편 (4~6급)',
-    titleZh: '韩升 TOPIK 强化完成篇 (4~6级)',
-    descriptionKo: '쓰기 비중 강화·출제 예상 어휘 총망라·캠퍼스 학업 TIP 제공',
-    descriptionZh: '强化大作文写作·全盘梳理高级学术词汇·附赠名校学业求生秘籍',
-    targetLevelText: '4~6급',
-    durationWeeks: 6,
+    stageName: '완성편 (5–6급)',
+    titleKo: '한업 TOPIK 완성편 (5–6급)',
+    titleZh: '韩升 TOPIK 强化完成篇 (5–6级)',
+    descriptionKo: '최빈출 12대 논제 정예화 · 54번 전용 AI 정밀 첨삭 & 캠퍼스 학업 TIP 12편',
+    descriptionZh: '精选12大高频大作文议题·54题专属AI深度批改·附赠名校学业求生秘籍',
+    targetLevelText: '5–6급',
+    durationWeeks: 4,
     schedulePace: '주3회 회당 90분',
     sessionMinutes: 90,
     price: { usd: 24, krw: 32900, cny: 168, label: '단품 $24' },
-    badgeText: '6주 심화 $24',
+    badgeText: '4주 심화 $24',
     accentColor: '#4f46e5',
     themeColor: 'indigo',
     iconName: 'Award',
-    chaptersCount: 18,
+    chaptersCount: 12,
     hasCampusTip: true,
   },
   {
-    seriesId: 'hanup_topik_53_formula',
+    seriesId: 'hanup_topik_writing53',
     category: 'topik',
-    code: 'hanup_topik_53_formula',
+    code: 'hanup_topik_writing53',
     stageName: '쓰기 53번 특강',
-    titleKo: '쓰기 53번 만능 공식집 & 약점 120제',
-    titleZh: 'TOPIK 53题万能公式集 & 弱点诊疗120题',
-    descriptionKo: '도표·자료 분석 300자 원고지 작성 템플릿과 실전 집중 훈련',
-    descriptionZh: '图表数据速读模版与300字方格稿纸全真模拟批改特训',
-    targetLevelText: '3~6급 공통',
+    titleKo: '쓰기 53번 공식집 특강 (4강)',
+    titleZh: 'TOPIK 53题万能公式图表特训 (4讲)',
+    descriptionKo: '실제 SVG 도표 4세트 + 200–300자 원고지 작성 공식 & 53번 전용 AI 첨삭',
+    descriptionZh: '4套全真SVG图表速读模版与200–300字方格稿纸专属AI批改特训',
+    targetLevelText: '3–6급 공통',
     durationWeeks: 2,
-    schedulePace: '주3회 회당 40분',
-    sessionMinutes: 40,
+    schedulePace: '1–2주 단기 완성 (회당 50분)',
+    sessionMinutes: 50,
     price: { usd: 9.9, krw: 13900, cny: 68, label: '단품 $9.9' },
-    badgeText: '단품 특강 $9.9',
+    badgeText: '단기 특강 $9.9',
     accentColor: '#0284c7',
     themeColor: 'blue',
     iconName: 'FileEdit',
-    chaptersCount: 6,
+    chaptersCount: 4,
   },
 
   // B) '한업 생활한국어' 4단계
@@ -968,6 +968,321 @@ export const MOCK_AUTHORING_BLOCKS: AuthoringBlock[] = [
     qrBridgeUrl: 'https://hanup.ai/study/hanup_topik_prep/ch_prep_04?qr=prep_review',
     updatedAt: '2024-10-15T18:00:00Z',
   },
+
+  // =========================================================================
+  // [1순위 완성] 쓰기 53번 공식집 특강 4강 (ch_w53_01 ~ ch_w53_04) + SVG 도표 연동
+  // =========================================================================
+  {
+    blockId: 'blk_w53_01',
+    seriesId: 'hanup_topik_writing53',
+    chapterId: 'ch_w53_01',
+    chapterTitle: '특강 1: 도입부 공식 & 숫자 뒤 조사 완벽 정복 (%로 vs 명/원/건으로)',
+    orderIndex: 1,
+    blockType: 'writing_prompt',
+    title: '특강 1: 53번 도입부 만능 공식 & 단위 조사(%로 vs 명/원/건으로) 감점 0점 전략',
+    koContent: `【STEP 1. 쓰기 53번 도입부 황금 공식】
+TOPIK II 쓰기 53번(30점)에서 첫 문장(도입부)은 전체 인상을 결정하는 핵심 구간입니다. 아래 공식을 그대로 대입하면 어떤 도표가 나와도 15초 만에 감점 없는 첫 문장을 완성할 수 있습니다.
+
+• 공식 A (조사 기관 + 대상이 있을 때):
+  "[조사 기관]에서 [조사 대상]을 대상으로 '[도표 제목]'에 대해 조사하였다. 그 결과, ~ 것으로 나타났다."
+• 공식 B (간결형 도입):
+  "[조사 기관]의 '[도표 제목]' 조사 결과에 따르면, ~ 것으로 조사되었다."
+
+──────────────────────────────────
+【STEP 2. 수험생 80%가 감점당하는 ‘숫자·단위 뒤 조사’ 공식】
+1. '%' (퍼센트) 뒤에는 반드시 '-로' 결합 (받침 없음):
+   • 24%에서 48%로 증가했다. (⭕)  /  48%으로 증가했다. (❌)
+2. '명 / 원 / 건 / 천 / 만 / 억' 등 받침 있는 단위 명사 뒤에는 반드시 '-으로' 결합:
+   • 120명에서 240명으로 두 배 늘었다. (⭕)  /  240명로 늘었다. (❌)
+3. 숫자와 단위 명사 사이 원고지 띄어쓰기 주의:
+   • '500명', '120명' (숫자+단위는 붙여 쓰거나 1칸 띄어도 허용되나, '100만 명'처럼 만/억 뒤는 반드시 띄어 씀)
+
+──────────────────────────────────
+【STEP 3. 실전 과제 ([SVG 도표 1] 보고 200–300자 작성하기)】
+위 <인주시 외국인 유학생 한국어 학습 방식 변화> 표를 보고, 아래 조건을 모두 포함하여 200–300자로 서술하십시오.
+1. 조사 기관(인주시 교육연구소)과 조사 대상(외국인 유학생 500명)을 도입부에 명시할 것
+2. 대학 어학원 대면 수업(62%→38%)과 온라인·AI 앱 학습(24%→48%, 120명→240명)의 수치 변화를 '%로'와 '명으로' 조사를 정확히 구분해 쓸 것
+3. 독학 및 스터디(14%)의 유지 경향을 기본형 평서체(-ㄴ다/-는다/-다)로 마무리할 것`,
+    zhExplanation: '【53题特训第1讲：导入万能公式与单位助词(%로 vs 명으로)】\n1. 导入公式：[调查机构]에서 [调查对象]을 대상으로 \'[主题]\'에 대해 조사하였다. 그 결과 ~ 것으로 나타났다.\n2. 必考扣分点：“%”读作퍼센트，无收音，必须接“-로”（如48%로）；“명/원/건”有收音，必须接“-으로”（如240명으로）。\n3. 严禁使用“-습니다/-어요”和“생각한다”等主观表达，必须统一使用基本阶书面体“-ㄴ다/-는다/-다”。',
+    multilingualExplanations: {
+      ko: '【특강 1 핵심 요약】 53번 도입부는 "[기관]에서 [대상]을 대상으로 [주제]에 대해 조사하였다" 공식을 사용하고, 받침 없는 % 뒤에는 "-로", 받침 있는 명·원·건 뒤에는 "-으로"를 결합하는 것이 30점 만점의 출발점입니다.',
+      zh: '【53题特训第1讲】导入公式：[机构]에서 [对象]을 대상으로 [主题]에 대해 조사하였다。“%”无收音接“-로”，“명/원/건”有收音接“-으로”。全文统一用书面体“-ㄴ다/-는다/-다”。',
+      en: '【Writing #53 Lesson 1】 Use the standard intro formula "[Org]에서 [Target]을 대상으로 [Topic]에 대해 조사하였다." Always attach "-로" after "%" (no final consonant) and "-으로" after "명/원/건" (with final consonant). Keep objective plain form (-ㄴ다/-는다/-다).',
+      ja: '【53番特訓 第1講】導入公式「[機関]에서 [対象]을 대상으로 [主題]에 대해 조사하였다」を活用し、パッチムのない「%」には「-로」、パッチムのある「명/원/건」には「-으로」を正確に結合させましょう。',
+      vi: '【Bài 1 - Câu 53】 Dùng công thức mở bài "[Cơ quan]에서 [Đối tượng]을 대상으로 [Chủ đề]에 대해 조사하였다". Lưu ý gắn "-로" sau "%" và "-으로" sau "명/원/건".',
+      my: '【အမှတ် ၅၃ သင်ခန်းစာ ၁】 နိဒါန်းပုံသေနည်း "[အဖွဲ့အစည်း]에서 [ဦးတည်သူ]을 대상으로..." ကို အသုံးပြုပြီး "%" နောက်တွင် "-로"၊ "명/원/건" နောက်တွင် "-으로" တိကျစွာ တွဲသုံးပါ။',
+    },
+    vocabAnnotations: [
+      {
+        word: '조사 기관 / 조사 대상',
+        zhMeaning: '调查机构 / 调查对象',
+        enMeaning: 'survey institute / survey subjects',
+        topikLevel: 4,
+        commonChineseErrorNote: "'조사 기관에서 조사 대상을 대상으로' 어순을 고정 템플릿으로 암기하세요.",
+      },
+      {
+        word: '24%에서 48%로',
+        zhMeaning: '从24%增加到48%',
+        enMeaning: 'from 24% to 48%',
+        topikLevel: 4,
+        commonChineseErrorNote: "'%'는 '퍼센트'(받침 없음)로 읽으므로 '48%으로(❌)'가 아니라 '48%로(⭕)'를 써야 합니다.",
+      },
+      {
+        word: '120명에서 240명으로',
+        zhMeaning: '从120人增加到240人',
+        enMeaning: 'from 120 to 240 people',
+        topikLevel: 4,
+        commonChineseErrorNote: "'명'에는 ㅇ 받침이 있으므로 '240명로(❌)'가 아니라 '240명으로(⭕)'가 정확합니다.",
+      },
+      {
+        word: '나타나다 / 조사되다',
+        zhMeaning: '显示出 / 调查显示',
+        enMeaning: 'to be shown / to be surveyed',
+        topikLevel: 4,
+        commonChineseErrorNote: "통계 서술에서는 '생각한다' 대신 피동 객관 표현 '~것으로 나타났다/조사되었다'를 사용합니다.",
+      },
+    ],
+    audioConfig: {
+      voiceId: 'eleven_ko_pro_kr',
+      mp3Url: '',
+      dictationBlanks: ['48%로', '240명으로', '나타났다'],
+      durationSec: 35,
+    },
+    writingRubric: {
+      targetChars: [200, 300],
+      requiredKeywords: ['인주시 교육연구소', '500명', '48%로', '240명으로', '38%로'],
+      rhetoricStructureGuide: '도입(조사 기관·대상·주제 1문장) ➔ 어학원 감소(62%→38%로) vs 온라인·AI 급증(24%→48%로, 240명으로) ➔ 독학 유지(14%) 마무리',
+      modelAnswer:
+        '인주시 교육연구소에서 외국인 유학생 500명을 대상으로 한국어 학습 방식의 변화에 대해 조사하였다. 그 결과, 대학 어학원 대면 수업의 비율은 2020년 62%(310명)에서 2025년 38%(190명)로 크게 감소한 것으로 나타났다. 반면 온라인·AI 앱 학습은 같은 기간 24%(120명)에서 48%(240명)로 두 배 급증하였다. 한편 교재 독학 및 스터디 방식은 14%(70명)로 5년간 변화 없이 일정한 수준을 유지하였다.',
+    },
+    qrBridgeUrl: 'https://hanup.ai/study/hanup_topik_writing53/ch_w53_01',
+    updatedAt: '2026-12-04T22:45:00Z',
+  },
+  {
+    blockId: 'blk_w53_02',
+    seriesId: 'hanup_topik_writing53',
+    chapterId: 'ch_w53_02',
+    chapterTitle: '특강 2: 증감 추이 분석 (연도별 꺾은선·막대그래프)',
+    orderIndex: 2,
+    blockType: 'writing_prompt',
+    title: '특강 2: 꺾은선·막대그래프 증감 추이 4대 패턴 & 배수·대조 연결어미 공식',
+    koContent: `【STEP 1. 연도별 증감 추이 4대 필수 표현 공식】
+꺾은선·막대그래프가 2개 나란히 나올 때는 ‘단순 나열’보다 증가와 감소의 대조('-(으)ㄴ 반면')와 배수 표현('2배 이상 늘었다')을 써야 25점 이상의 고득점을 받을 수 있습니다.
+
+1. 꾸준한 상승: "2020년 A에서 2022년 B로 증가한 데 이어, 2025년에는 C로 꾸준히/크게 증가했다."
+2. 급격한 상승(배수): "5년 만에 약 2.4배(두 배 이상) 급증한 것으로 나타났다."
+3. 상반된 하락 대조: "A가 급증한 반면, B는 68%에서 45%로 지속적인 감소세를 보였다."
+4. 방향 전환(참고): "2022년까지 증가하다가 이후 감소세로 돌아섰다."
+
+──────────────────────────────────
+【STEP 2. 원고지 띄어쓰기 주의 포인트】
+• '320만 명', '760만 명'처럼 '만/억' 단위와 의존명사 '명' 사이는 반드시 1칸 띄어 씁니다.
+• '증가한 반면,' 뒤에는 쉼표를 찍어 대조의 흐름을 명확히 구분하면 가독성이 높아집니다.
+
+──────────────────────────────────
+【STEP 3. 실전 과제 ([SVG 도표 2] 보고 200–300자 작성하기)】
+위 <국내 전자책(e-book) 이용자 수 및 종이책 구매 비율 추이> 그래프를 보고, 아래 내용을 포함하여 200–300자로 서술하십시오.
+1. 한국독서문화진흥원의 2020년–2025년 조사임을 도입부에 밝힐 것
+2. 전자책 이용자 수 변화(320만 명 → 480만 명 → 760만 명, 2배 이상 증가)를 정확히 기술할 것
+3. '-(으)ㄴ 반면'을 활용하여 종이책 구매 비율 감소(68% → 57% → 45%)와 대조할 것`,
+    zhExplanation: '【53题特训第2讲：折线图与柱状图增减趋势公式】\n1. 连续增长：2020년 A에서 2022년 B로 늘어난 데 이어, 2025년에는 C로 크게 증가했다.\n2. 对比连接词：用“-(으)ㄴ 반면”（相反）将电子书用户的上升与纸质书购买率的下降形成鲜明对比。\n3. 空格规范：“320만 명 / 760만 명”中，“만”与“명”之间必须空格！',
+    multilingualExplanations: {
+      ko: '【특강 2 핵심 요약】 두 개의 시계열 그래프가 상반된 방향(상승 vs 하락)을 보일 때는 "-에서 -으로 증가한 데 이어"와 "-(으)ㄴ 반면, 지속적인 감소세를 보였다" 공식을 결합하면 30점 만점에 가까운 깔끔한 단락이 완성됩니다.',
+      zh: '【53题特训第2讲】双图表呈现相反趋势时，结合“-에서 -으로 증가한 데 이어”与“-(으)ㄴ 반면”进行对比叙述，并注意“만 명”中间空格。',
+      en: '【Writing #53 Lesson 2】 When comparing rising vs falling trends across years, connect them using "-(으)ㄴ 반면" (whereas) and multiplier expressions ("두 배 이상 급증했다"). Always add a space in "760만 명".',
+      ja: '【53番特訓 第2講】年別の増加と減少を対比する際は「-(으)ㄴ 반면」と倍数表現「두 배 이상」を使い、「760만 명」の分かち書きを正確に守りましょう。',
+      vi: '【Bài 2 - Câu 53】 Khi mô tả xu hướng tăng/giảm trái chiều theo năm, dùng cấu trúc "-(으)ㄴ 반면" và nhớ viết cách ở "760만 명".',
+      my: '【အမှတ် ၅၃ သင်ခန်းစာ ၂】 နှစ်အလိုက် အတက်အကျ နှိုင်းယှဉ်ရာတွင် "-(으)ㄴ 반면" ကို အသုံးပြုပြီး "760만 명" တွင် စာလုံးခြားရန် ဂရုပြုပါ။',
+    },
+    vocabAnnotations: [
+      {
+        word: '꾸준히 증가하다 / 급증하다',
+        zhMeaning: '持续增长 / 急剧增长',
+        enMeaning: 'to increase steadily / to surge',
+        topikLevel: 4,
+        commonChineseErrorNote: "2배 이상 크게 올랐을 때는 단순 '많아졌다' 대신 '급증했다/두 배 이상 늘었다'를 쓰면 어휘 점수가 올라갑니다.",
+      },
+      {
+        word: '-(으)ㄴ 반면',
+        zhMeaning: '相反、而……',
+        enMeaning: 'whereas / on the other hand',
+        topikLevel: 4,
+        commonChineseErrorNote: "동사 과거/상태 대조 시 '증가한 반면', 형용사 대조 시 '높은 반면' 형태로 정확히 활용하세요.",
+      },
+      {
+        word: '감소세를 보이다',
+        zhMeaning: '呈现下降趋势',
+        enMeaning: 'to show a downward trend',
+        topikLevel: 5,
+        commonChineseErrorNote: "'줄어들었다'의 반복을 피하기 위해 '감소세를 보였다'와 번갈아 쓰면 고급 문장이 됩니다.",
+      },
+    ],
+    audioConfig: {
+      voiceId: 'eleven_ko_pro_kr',
+      mp3Url: '',
+      dictationBlanks: ['760만 명으로', '증가한 반면', '감소세를 보였다'],
+      durationSec: 38,
+    },
+    writingRubric: {
+      targetChars: [200, 300],
+      requiredKeywords: ['한국독서문화진흥원', '320만 명', '760만 명으로', '반면', '45%로'],
+      rhetoricStructureGuide: '도입(한국독서문화진흥원 조사) ➔ 전자책 이용자 급증(320만→480만→760만 명으로 2배 이상) ➔ -(으)ㄴ 반면 종이책 구매 비율 하락(68%→57%→45%로)',
+      modelAnswer:
+        '한국독서문화진흥원에서 2020년부터 2025년까지 국내 전자책 이용자 수와 종이책 구매 비율의 변화를 조사하였다. 그 결과, 전자책 이용자 수는 2020년 320만 명에서 2022년 480만 명으로 늘어난 데 이어, 2025년에는 760만 명으로 5년 만에 두 배 이상 급증하였다. 이와 같이 전자책 이용이 크게 확대된 반면, 종이책 구매 비율은 2020년 68%에서 2022년 57%, 2025년 45%로 꾸준한 감소세를 보였다.',
+    },
+    qrBridgeUrl: 'https://hanup.ai/study/hanup_topik_writing53/ch_w53_02',
+    updatedAt: '2026-12-04T22:45:00Z',
+  },
+  {
+    blockId: 'blk_w53_03',
+    seriesId: 'hanup_topik_writing53',
+    chapterId: 'ch_w53_03',
+    chapterTitle: '특강 3: 비율·순위 비교 & 집단 대조 (원그래프 2종)',
+    orderIndex: 3,
+    blockType: 'writing_prompt',
+    title: '특강 3: 원그래프(파이차트) 순위 비교 공식 — 1위 차지, 뒤를 잇다, -에 그쳤다',
+    koContent: `【STEP 1. 원그래프(비율·순위) 4단 필승 공식】
+원그래프 2개가 세대별·성별·국가별로 비교 출제될 때는 1위 → 2·3위 → 최하위('-에 그쳤다') → 두 집단 간 핵심 격차('-에 비해') 순서로 서술하면 감점 없는 완벽한 구성이 됩니다.
+
+1. 1위 표현: "A가 44%로 가장 높은 비중을 차지했다 / 1위를 차지했다."
+2. 2·3위 연결: "그 뒤를 이어 B가 30%, C가 18%로 나타났다."
+3. 최하위(소수) 표현: "D는 8%에 그쳤다 / 불과했다."
+4. 두 집단 비교 대조: "20대는 OTT·영상 시청(44%)을 가장 선호한 데 반해, 50대는 등산·운동(46%)이 1위를 차지해 뚜렷한 세대 격차를 보였다."
+
+──────────────────────────────────
+【STEP 2. 주의할 표현 오용 체크】
+• '가장 높은 비중을 차지했다(⭕)' vs '가장 많은 비중을 가졌다(❌ L1 번역투)'
+• '10%에 그쳤다(⭕)' vs '10%만 남았다(❌ 의미 왜곡)'
+
+──────────────────────────────────
+【STEP 3. 실전 과제 ([SVG 도표 3] 보고 200–300자 작성하기)】
+위 <연령대별 주말 여가 활동 선호 비율 비교 (20대 vs 50대)> 원그래프 2종을 보고, 200–300자로 비교 서술하십시오.
+1. 국민여가생활연구소의 성인 남녀 1,000명 대상 조사 결과를 도입할 것
+2. 20대 순위(OTT·영상 44% → 여행·맛집 30% → 운동 18% → 독서 8%에 그침)를 제시할 것
+3. 50대 순위(등산·운동 46% → 가족 모임 28% → 여행 16% → 영상 시청 10%)와 대조하여 마무리할 것`,
+    zhExplanation: '【53题特训第3讲：饼状图占比与排名对比公式】\n1. 第1名：~가 44%로 가장 높은 비중을 차지했다（切勿直译成비중을 가졌다）。\n2. 紧随其后：그 뒤를 이어 B가 30%, C가 18%로 나타났다。\n3. 占比最低：~는 8%에 그쳤다（仅停留在8%）。\n4. 群体对比：用“-ㄴ 데 반해 / -에 비해”突出20代与50代的鲜明差异。',
+    multilingualExplanations: {
+      ko: '【특강 3 핵심 요약】 원그래프 비교에서는 "가장 높은 비중을 차지하다", "그 뒤를 이어", "-에 그쳤다" 세 가지 핵심 연어와 "-ㄴ 데 반해" 대조 문형을 결합하면 250자 안팎의 완벽한 비교 문단이 됩니다.',
+      zh: '【53题特训第3讲】饼状图核心搭配：가장 높은 비중을 차지하다（占最高比重）、그 뒤를 이어（紧随其后）、-에 그쳤다（仅止于）。',
+      en: '【Writing #53 Lesson 3】 For pie chart comparisons, master the collocations "가장 높은 비중을 차지하다" (account for the highest share), "그 뒤를 이어" (followed by), and "-에 그쳤다" (remained at only ~%).',
+      ja: '【53番特訓 第3講】円グラフの順位比較では「가장 높은 비중을 차지하다」「그 뒤를 이어」「-에 그쳤다」の3大定型表現をセットで使いましょう。',
+      vi: '【Bài 3 - Câu 53】 Với biểu đồ tròn, sử dụng chuẩn cụm từ "가장 높은 비중을 차지하다", "그 뒤를 이어", và "-에 그쳤다".',
+      my: '【အမှတ် ၅၃ သင်ခန်းစာ ၃】 စက်ဝိုင်းဂရပ် နှိုင်းယှဉ်ရာတွင် "가장 높은 비중을 차지하다" နှင့် "-에 그쳤다" အသုံးအနှုန်းများကို တိကျစွာ သုံးပါ။',
+    },
+    vocabAnnotations: [
+      {
+        word: '가장 높은 비중을 차지하다',
+        zhMeaning: '占最高比重',
+        enMeaning: 'to account for the highest proportion',
+        topikLevel: 4,
+        commonChineseErrorNote: "'비중'은 반드시 동사 '차지하다'와 연어로 결합합니다 ('가지다' 사용 금지).",
+      },
+      {
+        word: '그 뒤를 이어',
+        zhMeaning: '紧随其后',
+        enMeaning: 'followed by',
+        topikLevel: 4,
+        commonChineseErrorNote: "2위와 3위 항목을 자연스럽게 연결하는 53번 필수 담화 표지입니다.",
+      },
+      {
+        word: '-에 그쳤다',
+        zhMeaning: '仅止于……、只有……',
+        enMeaning: 'stopped at only ~ / remained at ~',
+        topikLevel: 5,
+        commonChineseErrorNote: "가장 낮은 수치(예: 8%, 10%)를 강조할 때 쓰면 고급 어휘 점수를 확보할 수 있습니다.",
+      },
+    ],
+    audioConfig: {
+      voiceId: 'eleven_ko_pro_kr',
+      mp3Url: '',
+      dictationBlanks: ['비중을 차지했다', '그 뒤를 이어', '8%에 그쳤다'],
+      durationSec: 40,
+    },
+    writingRubric: {
+      targetChars: [200, 300],
+      requiredKeywords: ['국민여가생활연구소', '44%', '46%', '비중을 차지', '그쳤다'],
+      rhetoricStructureGuide: '도입(국민여가생활연구소 1,000명 조사) ➔ 20대(OTT·영상 44% 1위 → 여행·맛집 30% → 운동 18% → 독서 8%에 그침) ➔ 50대 대조(등산·운동 46% 1위 → 가족 모임 28% → 여행 16% → 영상 10%)',
+      modelAnswer:
+        '국민여가생활연구소에서 성인 남녀 1,000명을 대상으로 연령대별 주말 여가 활동 선호 비율을 조사하였다. 그 결과, 20대는 OTT·영상 시청이 44%로 가장 높은 비중을 차지했으며, 여행·맛집(30%)과 운동(18%)이 그 뒤를 이었고 독서는 8%에 그쳤다. 반면 50대는 등산·운동이 46%로 1위를 차지했고, 가족 모임(28%), 여행(16%) 순으로 나타났으며 영상 시청은 10%에 불과해 뚜렷한 세대 차이를 보였다.',
+    },
+    qrBridgeUrl: 'https://hanup.ai/study/hanup_topik_writing53/ch_w53_03',
+    updatedAt: '2026-12-04T22:45:00Z',
+  },
+  {
+    blockId: 'blk_w53_04',
+    seriesId: 'hanup_topik_writing53',
+    chapterId: 'ch_w53_04',
+    chapterTitle: '특강 4: 원인 분석·향후 전망 & 280자 실전 풀세트',
+    orderIndex: 4,
+    blockType: 'writing_prompt',
+    title: '특강 4: 실제 시험 최빈출 복합 도표(그래프 + 원인/전망) 10분 완성 파이널',
+    koContent: `【STEP 1. 복합 도표(그래프 + 원인 + 전망) 3단 풀세트 공식】
+최근 TOPIK II 53번의 90% 이상은 **[그래프 변화 + 원인 2가지 + 향후 전망]**이 결합된 복합 도표로 출제됩니다. 명사형 키워드로 주어진 원인과 전망을 **완전한 서술 문장으로 전환**하는 것이 핵심입니다.
+
+1. [1단: 도입 + 그래프 수치 (100자)]
+   • "[기관]의 조사에 따르면, A는 2021년 15만 원에서 2023년 24만 원, 2025년 36만 원으로 꾸준히 증가했다."
+2. [2단: 원인 2가지 문장화 (100자)]
+   • "이러한 증가의 원인은 첫째, [원인 ①]이(가) 확산되었기 때문이다. 둘째, [원인 ②]이(가) 확대된 것도 주요 원인으로 작용하였다."
+3. [3단: 향후 전망 마무리 (70자)]
+   • "이에 따라 향후 2028년에는 월평균 50만 원 이상으로 지속 확대되며, 1인 가구 중심의 가치 소비 시장이 더욱 성장할 것으로 전망된다."
+
+──────────────────────────────────
+【STEP 2. 최종 모의평가 주의사항 (53번 AI 루브릭 4대 체크)】
+• 원고지 띄어쓰기: '15만 원', '36만 원', '50만 원' (만과 원 사이 띄어쓰기!)
+• 단위 조사: '36만 원으로(⭕)', '50만 원 이상으로(⭕)'
+• 문체 통일: 처음부터 끝까지 객관적 기본형(-ㄴ다/-는다/-다)만 사용!
+
+──────────────────────────────────
+【STEP 3. 파이널 실전 과제 ([SVG 도표 4] 보고 200–300자 작성하기)】
+위 <1인 가구 친환경 제품 월평균 소비 지출 변화와 원인 및 전망> 복합 도표를 보고, 그래프 수치·증가 원인 2가지·향후 전망을 빠짐없이 포함하여 200–300자로 완성하십시오.`,
+    zhExplanation: '【53题特训第4讲：复合图表（柱状图+原因+展望）终极全真公式】\n1. 图表数值：15만 원 → 24만 원 → 36만 원으로 꾸준히 증가했다（注意“만 원”之间空格且接“-으로”）。\n2. 原因句型：이러한 증가의 원인은 첫째, ~기 때문이다. 둘째, ~도 주요 원인으로 작용하였다.\n3. 展望句型：이에 따라 향후 ~ 이상으로 확대될 것으로 전망된다.',
+    multilingualExplanations: {
+      ko: '【특강 4 핵심 요약】 복합 도표는 "도입·수치(100자) ➔ 원인 ①·② 문장화(100자) ➔ 향후 전망(70자)" 3단 조립 공식으로 10분 안에 270자 내외를 완성할 수 있습니다. "만 원으로" 띄어쓰기와 조사, 객관적 기본형(-다)을 마지막까지 점검하세요.',
+      zh: '【53题特训第4讲】复合图表按“数据趋势(100字) ➔ 原因一二(100字) ➔ 未来展望(70字)”三步组装，注意“만 원으로”空格与助词。',
+      en: '【Writing #53 Lesson 4】 Assemble composite charts in 3 blocks: Trend Data (~100 chars) ➔ Causes 1 & 2 ("~기 때문이다 / 원인으로 작용하였다", ~100 chars) ➔ Future Outlook ("~것으로 전망된다", ~70 chars).',
+      ja: '【53番特訓 第4講】複合図表は「数値推移➔原因2点➔今後の展望(-것으로 전망된다)」の3段構成で270字前後を10分以内に仕上げましょう。',
+      vi: '【Bài 4 - Câu 53】 Biểu đồ kết hợp gồm 3 phần: Số liệu tăng trưởng ➔ 2 Nguyên nhân ("~기 때문이다") ➔ Triển vọng tương lai ("~것으로 전망된다").',
+      my: '【အမှတ် ၅၃ သင်ခန်းစာ ၄】 ပေါင်းစပ်ဇယားကို ကိန်းဂဏန်းအတက်အကျ၊ အကြောင်းရင်း ၂ ချက်နှင့် အနာဂတ်ခန့်မှန်းချက် (-것으로 전망된다) ၃ ပိုင်းခွဲ၍ ရေးသားပါ။',
+    },
+    vocabAnnotations: [
+      {
+        word: '원인으로 작용하다',
+        zhMeaning: '起到……原因的作用',
+        enMeaning: 'to act as a contributing cause',
+        topikLevel: 5,
+        commonChineseErrorNote: "'~때문이다'를 두 번 반복하는 대신 두 번째 원인은 '~도 원인으로 작용하였다'로 변주하면 고득점을 받습니다.",
+      },
+      {
+        word: '-(으)ㄹ 것으로 전망된다',
+        zhMeaning: '预计将会……',
+        enMeaning: 'is projected/expected to ~',
+        topikLevel: 4,
+        commonChineseErrorNote: "전망 박스의 명사형 키워드('성장 전망')는 반드시 서술어 '성장할 것으로 전망된다'로 바꾸어 쓰세요.",
+      },
+      {
+        word: '36만 원으로 / 50만 원 이상으로',
+        zhMeaning: '达到36万韩元 / 扩大到50万韩元以上',
+        enMeaning: 'to 360,000 KRW / to over 500,000 KRW',
+        topikLevel: 4,
+        commonChineseErrorNote: "'만'과 '원' 사이를 띄어 쓰고, 받침이 있는 '원/이상' 뒤에는 '-으로'를 결합합니다.",
+      },
+    ],
+    audioConfig: {
+      voiceId: 'eleven_ko_pro_kr',
+      mp3Url: '',
+      dictationBlanks: ['36만 원으로', '원인으로 작용하였다', '전망된다'],
+      durationSec: 42,
+    },
+    writingRubric: {
+      targetChars: [200, 300],
+      requiredKeywords: ['한국소비자경제연구원', '15만 원', '36만 원으로', '원인', '전망된다'],
+      rhetoricStructureGuide: '1단(지출 15만→24만→36만 원으로 급증) ➔ 2단(원인 ① 환경 의식 확산 ② 합리적 소포장 제품 확대) ➔ 3단(2028년 50만 원 이상 확대 및 가치 소비 시장 성장 전망)',
+      modelAnswer:
+        '한국소비자경제연구원의 조사에 따르면, 1인 가구의 친환경 제품 월평균 소비 지출은 2021년 15만 원에서 2023년 24만 원, 2025년에는 36만 원으로 두 배 이상 증가하였다. 이러한 증가의 원인은 기후 위기에 따른 환경 보호 의식이 확산되었기 때문이다. 또한 합리적인 가격의 소포장 친환경 제품이 확대된 것도 주요 원인으로 작용하였다. 이에 따라 2028년에는 지출이 50만 원 이상으로 확대되며 1인 가구 중심의 가치 소비 시장이 더욱 성장할 것으로 전망된다.',
+    },
+    qrBridgeUrl: 'https://hanup.ai/study/hanup_topik_writing53/ch_w53_04',
+    updatedAt: '2026-12-04T22:45:00Z',
+  },
 ];
 
 // ==========================================
@@ -1419,6 +1734,334 @@ export const MOCK_ITEM_BANK: ItemBankQuestion[] = [
       correctRate: 91.2,
       optionSelectionCounts: [15, 492, 18, 15],
     },
+  },
+
+  // =========================================================================
+  // [1순위 완성] 쓰기 53번 공식집 특강 4강 확인 문항 (각 강 3문항 · 총 12문항)
+  // =========================================================================
+  {
+    itemId: 'item_w53_01_01',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·단위 조사(%로 vs 명으로)',
+    difficultyLevel: 4,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 1 확인 문제 ①] 다음 53번 문장에서 숫자 뒤 조사와 띄어쓰기가 모두 옳은 것을 고르십시오.',
+    options: [
+      '온라인 학습 비율은 24%에서 48%으로 증가했다.',
+      '온라인 학습 인원은 120명에서 240명로 두 배 늘었다.',
+      '온라인 학습 비율은 24%에서 48%로, 인원은 120명에서 240명으로 늘었다.',
+      '온라인 학습 인원은 120명에서 240명으로 두 배 늘었다고 생각한다.',
+    ],
+    correctIndex: 2,
+    explanationKo: "'%'는 받침이 없으므로 '48%로', '명'은 받침이 있으므로 '240명으로'가 정확하며, 4번처럼 주관적 견해('생각한다')는 53번에서 감점 요인입니다.",
+    explanationZh: "“%”无收音应接“-로”，“명”有收音应接“-으로”；选项4含有主观表述“생각한다”，在53题中属于扣分项。",
+    multilingualExplanations: {
+      ko: "'%'는 받침이 없으므로 '48%로', '명'은 받침이 있으므로 '240명으로'가 정확하며, 4번처럼 주관적 견해('생각한다')는 53번에서 감점 요인입니다.",
+      zh: "“%”无收音接“-로”，“명”有收音接“-으로”，且53题严禁出现“생각한다”等主观表述。",
+      en: "Attach '-로' after '%' (no final consonant) and '-으로' after '명' (final consonant), and avoid subjective verbs like '생각한다'.",
+      ja: "「%」には「-로」、「명」には「-으로」を結合し、主観表現「생각한다」は避けます。",
+      vi: "Gắn '-로' sau '%' và '-으로' sau '명', không dùng biểu hiện chủ quan '생각한다'.",
+      my: "'%' နောက်တွင် '-로' နှင့် '명' နောက်တွင် '-으로' တိကျစွာ သုံးရမည်။",
+    },
+    liveAnalytics: { totalAttempts: 420, correctRate: 81.4, optionSelectionCounts: [45, 22, 342, 11] },
+  },
+  {
+    itemId: 'item_w53_01_02',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·도입부 공식 완성',
+    difficultyLevel: 4,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 1 확인 문제 ②] <인주시 교육연구소 / 유학생 500명 / 한국어 학습 방식 변화> 자료의 53번 도입부 문장으로 가장 적절한 것은?',
+    options: [
+      '요즘 외국인 유학생들은 한국어를 열심히 공부하고 있습니다.',
+      '인주시 교육연구소에서 외국인 유학생 500명을 대상으로 한국어 학습 방식의 변화에 대해 조사하였다.',
+      '인주시 교육연구소는 외국인 유학생 500명에게 한국어 학습 방식을 물어보았다고 생각합니다.',
+      '외국인 유학생 500명이 인주시 교육연구소를 조사하였다.',
+    ],
+    correctIndex: 1,
+    explanationKo: "53번 도입부는 '[조사 기관]에서 [조사 대상]을 대상으로 [주제]에 대해 조사하였다' 공식으로 간결하고 객관적인 기본형(-다)으로 써야 합니다.",
+    explanationZh: "53题导入句必须使用“[机构]에서 [对象]을 대상으로 [主题]에 대해 조사하였다”客观书面体公式。",
+    multilingualExplanations: {
+      ko: "53번 도입부는 '[조사 기관]에서 [조사 대상]을 대상으로 [주제]에 대해 조사하였다' 공식으로 간결하고 객관적인 기본형(-다)으로 써야 합니다.",
+      zh: "53题导入句应严格套用“[机构]에서 [对象]을 대상으로 [主题]에 대해 조사하였다”公式。",
+      en: "Use the objective formula '[Org]에서 [Target]을 대상으로 [Topic]에 대해 조사하였다.'",
+      ja: "「[機関]에서 [対象]을 대상으로 [主題]에 대해 조사하였다」の客観公式が最適です。",
+      vi: "Dùng công thức chuẩn '[Cơ quan]에서 [Đối tượng]을 대상으로 [Chủ đề]에 대해 조사하였다'.",
+      my: "တရားဝင် နိဒါန်းပုံသေနည်း (အဖြေ ၂) သည် အသင့်တော်ဆုံးဖြစ်သည်။",
+    },
+    liveAnalytics: { totalAttempts: 380, correctRate: 88.0, optionSelectionCounts: [20, 334, 16, 10] },
+  },
+  {
+    itemId: 'item_w53_01_03',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·수치 유지 표현',
+    difficultyLevel: 4,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 1 확인 문제 ③] [SVG 도표 1]에서 2020년(14%)과 2025년(14%) 수치가 동일한 "교재 독학 및 스터디"를 객관적으로 서술한 문장은?',
+    options: [
+      '교재 독학은 14%로 5년간 변화 없이 일정한 수준을 유지하였다.',
+      '교재 독학은 14%로 아주 지루하게 똑같았다.',
+      '교재 독학은 14%에서 14%로 급증하였다.',
+      '교재 독학은 아무도 관심이 없어서 14%였다.',
+    ],
+    correctIndex: 0,
+    explanationKo: "수치 변동이 없을 때는 '변화 없이 일정한 수준을 유지하였다' 또는 '큰 변화가 없었다'처럼 객관적 통계 표현을 사용합니다.",
+    explanationZh: "数据保持不变时，应使用“변화 없이 일정한 수준을 유지하였다”（无变化并维持一定水平）。",
+    multilingualExplanations: {
+      ko: "수치 변동이 없을 때는 '변화 없이 일정한 수준을 유지하였다' 또는 '큰 변화가 없었다'처럼 객관적 통계 표현을 사용합니다.",
+      zh: "无变化时使用客观表达“변화 없이 일정한 수준을 유지하였다”。",
+      en: "For unchanged figures, use objective expressions like '변화 없이 일정한 수준을 유지하였다'.",
+      ja: "変化がない数値は「변화 없이 일정한 수준을 유지하였다」と客観的に記述します。",
+      vi: "Khi số liệu không đổi, dùng '변화 없이 일정한 수준을 유지하였다'.",
+      my: "ကိန်းဂဏန်း မပြောင်းလဲပါက '변화 없이 일정한 수준을 유지하였다' ဟု ရေးသားပါ။",
+    },
+    liveAnalytics: { totalAttempts: 350, correctRate: 92.3, optionSelectionCounts: [323, 10, 8, 9] },
+  },
+  {
+    itemId: 'item_w53_02_01',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·원고지 수사 띄어쓰기',
+    difficultyLevel: 4,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 2 확인 문제 ①] [SVG 도표 2]의 전자책 이용자 수(760만 명)를 원고지 띄어쓰기와 조사에 맞게 바르게 표기한 것은?',
+    options: [
+      '760만명로 급증하였다.',
+      '760만 명으로 급증하였다.',
+      '760 만명으로 급증하였다.',
+      '760만 명로 급증하였다.',
+    ],
+    correctIndex: 1,
+    explanationKo: "한글 맞춤법상 '760만'과 단위 명사 '명' 사이는 띄어 쓰고('760만 명'), 받침 있는 '명' 뒤에는 '-으로'를 붙여 '760만 명으로'라고 적습니다.",
+    explanationZh: "按韩语正字法，“760만”与“명”之间必须空格，且“명”有收音接“-으로”，故“760만 명으로”正确。",
+    multilingualExplanations: {
+      ko: "한글 맞춤법상 '760만'과 단위 명사 '명' 사이는 띄어 쓰고('760만 명'), 받침 있는 '명' 뒤에는 '-으로'를 붙여 '760만 명으로'라고 적습니다.",
+      zh: "“760만 명으로”的空格与助词均完全符合TOPIK原稿纸评分标准。",
+      en: "Insert a space between '760만' and '명', and attach '-으로' after '명': '760만 명으로'.",
+      ja: "「760만」と「명」の間を空け、「명」には「-으로」を付ける「760만 명으로」が正解です。",
+      vi: "Viết cách giữa '760만' và '명', gắn '-으로': '760만 명으로'.",
+      my: "'760만' နှင့် '명' ကြား ခြားပြီး '-으로' တွဲသော '760만 명으로' သည် မှန်ကန်သည်။",
+    },
+    liveAnalytics: { totalAttempts: 310, correctRate: 76.5, optionSelectionCounts: [28, 237, 30, 15] },
+  },
+  {
+    itemId: 'item_w53_02_02',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·상반 추이 대조 연결',
+    difficultyLevel: 4,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 2 확인 문제 ②] 빈칸에 들어갈 가장 자연스러운 연결어미는?\n\n"전자책 이용자 수가 5년 만에 두 배 이상 (          ), 종이책 구매 비율은 68%에서 45%로 감소세를 보였다."',
+    options: [
+      '증가한 반면',
+      '증가하기 때문에',
+      '증가하려고',
+      '증가하는 바람에',
+    ],
+    correctIndex: 0,
+    explanationKo: "앞 절의 상승(전자책 급증)과 뒤 절의 하락(종이책 감소)이라는 상반된 추이를 대조할 때는 '-(으)ㄴ 반면'이 가장 정확합니다.",
+    explanationZh: "前句增长与后句下降形成鲜明对比，应选表示对比转折的“증가한 반면”。",
+    multilingualExplanations: {
+      ko: "앞 절의 상승(전자책 급증)과 뒤 절의 하락(종이책 감소)이라는 상반된 추이를 대조할 때는 '-(으)ㄴ 반면'이 가장 정확합니다.",
+      zh: "前后趋势相反（增 vs 减），使用对比连接词“증가한 반면”。",
+      en: "Use '증가한 반면' (whereas it increased) to contrast opposite upward and downward trends.",
+      ja: "上昇と下降という相反する推移の対比には「증가한 반면」が最適です。",
+      vi: "Dùng '증가한 반면' để đối chiếu hai xu hướng tăng và giảm trái ngược nhau.",
+      my: "အတက်နှင့်အကျ ဆန့်ကျင်ဘက် နှိုင်းယှဉ်ရာတွင် '증가한 반면' ကို သုံးပါ။",
+    },
+    liveAnalytics: { totalAttempts: 295, correctRate: 85.4, optionSelectionCounts: [252, 18, 10, 15] },
+  },
+  {
+    itemId: 'item_w53_02_03',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·배수 정확도 확인',
+    difficultyLevel: 4,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 2 확인 문제 ③] [SVG 도표 2]에서 2020년(320만 명) 대비 2025년(760만 명)의 변화 배수를 가장 정확하게 표현한 것은?',
+    options: [
+      '절반 이하로 줄어들었다.',
+      '약 10배 가까이 폭증하였다.',
+      '5년 만에 두 배 이상 급증하였다.',
+      '소폭 상승하는 데 그쳤다.',
+    ],
+    correctIndex: 2,
+    explanationKo: "320만 명에서 760만 명은 약 2.37배이므로 '두 배 이상 급증하였다'가 도표 팩트에 가장 정확합니다.",
+    explanationZh: "320万人增至760万人约为2.37倍，表述为“5년 만에 두 배 이상 급증하였다”最准确。",
+    multilingualExplanations: {
+      ko: "320만 명에서 760만 명은 약 2.37배이므로 '두 배 이상 급증하였다'가 도표 팩트에 가장 정확합니다.",
+      zh: "从320万增至760万超过两倍，选项3准确无误。",
+      en: "3.2M to 7.6M is ~2.37x, so '두 배 이상 급증하였다' (surged more than twofold) is factually accurate.",
+      ja: "320万人から760万人は約2.4倍なので「두 배 이상 급증하였다」が正確です。",
+      vi: "Từ 3,2 triệu lên 7,6 triệu là hơn 2 lần nên đáp án 3 chính xác nhất.",
+      my: "၃၂၀ သိန်းမှ ၇၆၀ သိန်းသို့ ၂ ဆကျော် မြင့်တက်ခဲ့သဖြင့် အဖြေ ၃ မှန်သည်။",
+    },
+    liveAnalytics: { totalAttempts: 280, correctRate: 90.0, optionSelectionCounts: [10, 8, 252, 10] },
+  },
+  {
+    itemId: 'item_w53_03_01',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·원그래프 1위 연어',
+    difficultyLevel: 4,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 3 확인 문제 ①] 원그래프에서 1위 항목(44%)을 서술할 때 자연스러운 한국어 연어(Collocation)를 고르십시오.',
+    options: [
+      'OTT·영상 시청이 44%로 가장 높은 비중을 가졌다.',
+      'OTT·영상 시청이 44%로 가장 높은 비중을 차지했다.',
+      'OTT·영상 시청이 44%로 가장 큰 비율을 만들었다.',
+      'OTT·영상 시청이 44%로 제일 많이 올라갔다.',
+    ],
+    correctIndex: 1,
+    explanationKo: "'비중'은 반드시 동사 '차지하다'와 결합하여 '가장 높은 비중을 차지했다'로 써야 번역투 감점을 피할 수 있습니다.",
+    explanationZh: "“비중（比重）”在韩语中必须与“차지하다（占据）”搭配，切忌受中文影响直译为“가지다/만들다”。",
+    multilingualExplanations: {
+      ko: "'비중'은 반드시 동사 '차지하다'와 결합하여 '가장 높은 비중을 차지했다'로 써야 번역투 감점을 피할 수 있습니다.",
+      zh: "固定搭配：가장 높은 비중을 차지하다。",
+      en: "'비중' naturally collocates with '차지하다' (to account for/occupy).",
+      ja: "「비중」は「차지하다」と共起します。",
+      vi: "'비중' đi cố định với động từ '차지하다'.",
+      my: "'비중' သည် '차지하다' နှင့်သာ တွဲဖက်သုံးရသည်။",
+    },
+    liveAnalytics: { totalAttempts: 270, correctRate: 83.7, optionSelectionCounts: [28, 226, 10, 6] },
+  },
+  {
+    itemId: 'item_w53_03_02',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·최하위 비율 표현',
+    difficultyLevel: 5,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 3 확인 문제 ②] [SVG 도표 3]에서 20대 최하위 항목인 "독서(8%)"를 고급스럽게 마무리하는 표현은?',
+    options: [
+      '독서는 8%에 그쳤다.',
+      '독서는 8%로 1위를 차지했다.',
+      '독서는 8%로 급격히 상승했다.',
+      '독서는 8%로 절반 이상을 넘었다.',
+    ],
+    correctIndex: 0,
+    explanationKo: "가장 낮은 비율을 강조할 때는 '-에 그쳤다' 또는 '-에 불과했다'를 사용하면 53번 고급 표현 가산점을 받습니다.",
+    explanationZh: "强调占比最低时使用“-에 그쳤다 / -에 불과했다”。",
+    multilingualExplanations: {
+      ko: "가장 낮은 비율을 강조할 때는 '-에 그쳤다' 또는 '-에 불과했다'를 사용하면 53번 고급 표현 가산점을 받습니다.",
+      zh: "最低占比句型：-에 그쳤다。",
+      en: "Use '-에 그쳤다' (stopped at only ~%) to highlight the lowest figure.",
+      ja: "最小割合の強調には「-에 그쳤다」を使います。",
+      vi: "Dùng '-에 그쳤다' để nhấn mạnh tỷ lệ thấp nhất.",
+      my: "အနည်းဆုံး ရာခိုင်နှုန်းကို ဖော်ပြရန် '-에 그쳤다' ကို သုံးပါ။",
+    },
+    liveAnalytics: { totalAttempts: 260, correctRate: 93.1, optionSelectionCounts: [242, 6, 6, 6] },
+  },
+  {
+    itemId: 'item_w53_03_03',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·집단 간 대조 파악',
+    difficultyLevel: 4,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 3 확인 문제 ③] [SVG 도표 3]의 20대와 50대 여가 활동 비교 내용으로 옳은 것은?',
+    options: [
+      '20대와 50대 모두 OTT·영상 시청이 1위이다.',
+      '50대는 등산·운동이 46%로 1위이며, 20대는 OTT·영상 시청이 44%로 1위이다.',
+      '20대에서 독서가 여행·맛집보다 높은 비율을 보였다.',
+      '50대에서 영상 시청이 가족 모임보다 높은 비중을 차지했다.',
+    ],
+    correctIndex: 1,
+    explanationKo: "도표 3에서 20대는 OTT·영상 시청(44%) 1위, 50대는 등산·운동(46%) 1위로 세대 간 뚜렷한 차이를 보입니다.",
+    explanationZh: "图表3显示20代首位是OTT视频(44%)，50代首位是登山运动(46%)。",
+    multilingualExplanations: {
+      ko: "도표 3에서 20대는 OTT·영상 시청(44%) 1위, 50대는 등산·운동(46%) 1위로 세대 간 뚜렷한 차이를 보입니다.",
+      zh: "20代首选视频(44%)，50代首选登山运动(46%)。",
+      en: "In Chart 3, 20s rank OTT/video #1 (44%) while 50s rank hiking/exercise #1 (46%).",
+      ja: "20代は動画視聴(44%)、50代は登山・運動(46%)がそれぞれ1位です。",
+      vi: "Ở biểu đồ 3, nhóm 20 tuổi đứng đầu là xem OTT (44%), nhóm 50 tuổi là leo núi/thể dục (46%).",
+      my: "၂၀ ကျော်များတွင် OTT (44%) နှင့် ၅၀ ကျော်များတွင် တောင်တက်/အားကစား (46%) သည် ပထမဖြစ်သည်။",
+    },
+    liveAnalytics: { totalAttempts: 255, correctRate: 94.5, optionSelectionCounts: [5, 241, 4, 5] },
+  },
+  {
+    itemId: 'item_w53_04_01',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·원인 박스 문장화',
+    difficultyLevel: 5,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 4 확인 문제 ①] [SVG 도표 4]의 명사형 원인 키워드 "기후 위기에 따른 환경 보호 의식 확산"을 자연스러운 서술 문장으로 전환한 것은?',
+    options: [
+      '이러한 증가의 원인은 기후 위기에 따른 환경 보호 의식이 확산되었기 때문이다.',
+      '이러한 증가의 원인은 기후 위기에 따른 환경 보호 의식 확산이다 때문이다.',
+      '기후 위기에 따른 환경 보호 의식 확산으로 증가하고 싶기 때문이다.',
+      '원인은 환경 보호 의식 확산하는 편이라고 본다.',
+    ],
+    correctIndex: 0,
+    explanationKo: "'확산' 같은 명사형 키워드는 동사 '확산되다'로 풀어 '확산되었기 때문이다'로 연결해야 문법 오류 없는 완벽한 문장이 됩니다.",
+    explanationZh: "将名词短语“확산”转化为动词“확산되었기 때문이다”才能避免语法错误。",
+    multilingualExplanations: {
+      ko: "'확산' 같은 명사형 키워드는 동사 '확산되다'로 풀어 '확산되었기 때문이다'로 연결해야 문법 오류 없는 완벽한 문장이 됩니다.",
+      zh: "将名词“확산”转为动词“확산되었기 때문이다”最为准确。",
+      en: "Convert noun-phrase keywords like '확산' into verb predicates ('확산되었기 때문이다').",
+      ja: "名詞句「확산」を動詞「확산되었기 때문이다」に変換するのが正解です。",
+      vi: "Chuyển cụm danh từ '확산' thành động từ '확산되었기 때문이다'.",
+      my: "'확산' နာမ်စကားလုံးကို '확산되었기 때문이다' ကြိယာပုံစံသို့ ပြောင်းရေးပါ။",
+    },
+    liveAnalytics: { totalAttempts: 240, correctRate: 87.1, optionSelectionCounts: [209, 15, 8, 8] },
+  },
+  {
+    itemId: 'item_w53_04_02',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·향후 전망 마무리 공식',
+    difficultyLevel: 5,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 4 확인 문제 ②] [SVG 도표 4]의 전망 키워드 "2028년 월평균 50만 원 이상으로 지속 확대"를 53번 마무리 문장으로 가장 알맞게 쓴 것은?',
+    options: [
+      '앞으로 2028년에는 50만 원 이상으로 확대되었으면 좋겠다.',
+      '이에 따라 2028년에는 월평균 50만 원 이상으로 지속 확대될 것으로 전망된다.',
+      '2028년에는 50만 원 이상으로 확대하자.',
+      '2028년에 50만 원 이상로 확대될 것이다 생각합니다.',
+    ],
+    correctIndex: 1,
+    explanationKo: "53번의 향후 전망은 개인적 희망('좋겠다')이나 청유('하자')가 아닌 객관적 예측 공식 '-(으)ㄹ 것으로 전망된다'를 써야 합니다.",
+    explanationZh: "53题的未来展望必须使用客观预测公式“-(으)ㄹ 것으로 전망된다”，严禁使用愿望句或共动句。",
+    multilingualExplanations: {
+      ko: "53번의 향후 전망은 개인적 희망('좋겠다')이나 청유('하자')가 아닌 객관적 예측 공식 '-(으)ㄹ 것으로 전망된다'를 써야 합니다.",
+      zh: "未来展望标准公式：-(으)ㄹ 것으로 전망된다。",
+      en: "Express future outlook objectively with '-(으)ㄹ 것으로 전망된다' (is projected to).",
+      ja: "今後の展望は客観予測公式「-(으)ㄹ 것으로 전망된다」を使います。",
+      vi: "Triển vọng tương lai dùng cấu trúc khách quan '-(으)ㄹ 것으로 전망된다'.",
+      my: "အနာဂတ် ခန့်မှန်းချက်ကို '-(으)ㄹ 것으로 전망된다' ဖြင့် ရေးသားပါ။",
+    },
+    liveAnalytics: { totalAttempts: 235, correctRate: 91.5, optionSelectionCounts: [8, 215, 4, 8] },
+  },
+  {
+    itemId: 'item_w53_04_03',
+    seriesId: 'hanup_topik_writing53',
+    targetSkill: 'writing53Data',
+    skillNameKo: '53번·원인 2가지 다양화',
+    difficultyLevel: 5,
+    accessTier: 'free_daily_3',
+    questionStem: '[특강 4 확인 문제 ③] 두 번째 원인을 연결할 때 "~기 때문이다"의 단순 반복을 피하는 가장 자연스러운 53번 표현은?',
+    options: [
+      '또한 합리적인 가격의 소포장 친환경 제품이 확대된 것도 주요 원인으로 작용하였다.',
+      '그리고 또 싼 제품이 많아졌기 때문이다 때문이다.',
+      '두 번째 원인은 그냥 제품이 좋아서이다.',
+      '하지만 친환경 제품이 비싸기 때문이다.',
+    ],
+    correctIndex: 0,
+    explanationKo: "첫 번째 원인은 '~기 때문이다', 두 번째 원인은 '또한 ~것도 주요 원인으로 작용하였다'로 표현을 변주하면 문장 다양성 점수가 높아집니다.",
+    explanationZh: "第二个原因使用“또한 ~것도 주요 원인으로 작용하였다”可避免句型单调，提升表达分。",
+    multilingualExplanations: {
+      ko: "첫 번째 원인은 '~기 때문이다', 두 번째 원인은 '또한 ~것도 주요 원인으로 작용하였다'로 표현을 변주하면 문장 다양성 점수가 높아집니다.",
+      zh: "用“또한 ~것도 주요 원인으로 작용하였다”丰富第二个原因的表达。",
+      en: "Vary your second cause with '또한 ~것도 주요 원인으로 작용하였다' to avoid repeating '~기 때문이다'.",
+      ja: "2つ目の原因は「또한 ~것도 주요 원인으로 작용하였다」と表現を変えると高評価につながります。",
+      vi: "Dùng '또한 ~것도 주요 원인으로 작용하였다' cho nguyên nhân thứ hai để tránh lặp từ.",
+      my: "ဒုတိယ အကြောင်းရင်းကို '또한 ~것도 주요 원인으로 작용하였다' ဖြင့် ပြောင်းလဲရေးပါ။",
+    },
+    liveAnalytics: { totalAttempts: 230, correctRate: 89.6, optionSelectionCounts: [206, 8, 8, 8] },
   },
 ];
 

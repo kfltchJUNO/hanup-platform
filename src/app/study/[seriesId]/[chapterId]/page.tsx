@@ -68,6 +68,7 @@ import { BookCover } from '../../../../components/BookCover';
 import { InAppBrowserBanner } from '../../../../components/InAppBrowserBanner';
 import { CompanionOcrModal } from '../../../../components/CompanionOcrModal';
 import { EBookReaderSpread } from '../../../../components/EBookReaderSpread';
+import { Topik53ChartSvg } from '../../../../components/Topik53ChartSvg';
 import { ALL_SYLLABUS_CHAPTERS } from '../../../../mock/syllabusData';
 import {
   maskEmail,
@@ -207,14 +208,20 @@ export default function SmartStudyViewerPage() {
         }
       : authoringBlocks.find((b) => b.seriesId === seriesId) || authoringBlocks[0]);
 
-  // Prep Questions Filtering
-  const readingQuestions = itemBank.filter((item) =>
-    chapterId === 'ch_prep_01'
-      ? item.itemId === 'item_prep_01_read_01' || item.itemId === 'item_prep_01_read_02'
-      : chapterId === 'ch_prep_02'
-      ? item.itemId === 'item_prep_02_read_01' || item.itemId === 'item_prep_02_read_02'
-      : false
-  );
+  // Chapter Verification Questions Filtering (Prep 1-2 + Writing 53 Special 1-4)
+  const readingQuestions = itemBank.filter((item) => {
+    if (chapterId === 'ch_prep_01') {
+      return item.itemId === 'item_prep_01_read_01' || item.itemId === 'item_prep_01_read_02';
+    }
+    if (chapterId === 'ch_prep_02') {
+      return item.itemId === 'item_prep_02_read_01' || item.itemId === 'item_prep_02_read_02';
+    }
+    if (chapterId.startsWith('ch_w53_')) {
+      const numSuffix = chapterId.replace('ch_w53_', '');
+      return item.itemId.startsWith(`item_w53_${numSuffix}_`);
+    }
+    return false;
+  });
 
   const listeningQuestions = itemBank.filter((item) =>
     chapterId === 'ch_prep_01'
@@ -244,8 +251,12 @@ export default function SmartStudyViewerPage() {
   const [dictationResultChecked, setDictationResultChecked] = useState<boolean>(false);
   const [showDictationHint, setShowDictationHint] = useState<boolean>(false);
 
-  // Tab 3: Writing prompt state
-  const [taskMode, setTaskMode] = useState<'topik_54' | 'topik_53'>('topik_54');
+  // Tab 3: Writing prompt state (Default to topik_53 when on Writing 53 special course)
+  const [taskMode, setTaskMode] = useState<'topik_54' | 'topik_53'>(
+    seriesId === 'hanup_topik_writing53' || chapterId.startsWith('ch_w53_')
+      ? 'topik_53'
+      : 'topik_54'
+  );
 
   // Real Mock Exam Timer (50 min countdown for TOPIK writing)
   const [timerSeconds, setTimerSeconds] = useState<number>(50 * 60);
@@ -1031,6 +1042,11 @@ export default function SmartStudyViewerPage() {
           ========================================================================= */}
       {activeTab === 'concept' && (
         <div className="space-y-6">
+          {/* Authentic SVG Chart/Table for TOPIK II Writing #53 Special Course */}
+          {chapterId.startsWith('ch_w53_') && (
+            <Topik53ChartSvg chapterId={chapterId} />
+          )}
+
           <EBookReaderSpread
             currentBlock={currentBlock}
             seriesTitle={currentSeries.titleKo}
@@ -1051,13 +1067,17 @@ export default function SmartStudyViewerPage() {
             hasNextChapter={Boolean(nextChapter)}
           />
 
-          {/* Reading Questions Assessment (if prep chapter has questions) */}
+          {/* Chapter Verification Quiz (Prep & Writing #53 Special) */}
           {readingQuestions.length > 0 && (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
                   <FileCheck className="w-4 h-4 text-emerald-600" />
-                  <span>📖 TOPIK 준비편 권말 부록 실전 읽기 평가 ({readingQuestions.length}문항)</span>
+                  <span>
+                    {chapterId.startsWith('ch_w53_')
+                      ? `📊 쓰기 53번 공식·도표 확인 퀴즈 (${readingQuestions.length}문항)`
+                      : `📖 TOPIK 준비편 권말 부록 실전 읽기 평가 (${readingQuestions.length}문항)`}
+                  </span>
                 </h3>
                 <span className="text-[11px] text-slate-500 font-medium">정답을 클릭하면 즉시 해설과 피드백이 제공됩니다.</span>
               </div>
@@ -1540,6 +1560,11 @@ export default function SmartStudyViewerPage() {
               </div>
             );
           })()}
+
+          {/* Real SVG Chart directly above Writing Editor for TOPIK #53 */}
+          {chapterId.startsWith('ch_w53_') && (
+            <Topik53ChartSvg chapterId={chapterId} />
+          )}
 
           {/* Mini Writing Task for TOPIK Prep (1~2급 빈칸 쓰기 훈련) */}
           {(seriesId === 'hanup_topik_prep' || chapterId.startsWith('ch_prep_')) && (
