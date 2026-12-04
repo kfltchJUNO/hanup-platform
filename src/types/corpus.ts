@@ -67,10 +67,13 @@ export interface CorpusLearnerProfile {
 /**
  * 계정 UID ⇄ 익명 학습자 코드 분리 매핑 (`corpus_auth_map` 컬렉션)
  * Document ID: auth_uid (Firebase Auth UID)
+ * 주의: notify_email은 오직 검수 완료 알림 발송용으로만 분리 보관하며,
+ * corpus_learners / corpus_submissions / CSV 익스포트에는 절대 포함하지 않음
  */
 export interface CorpusAuthMapping {
   auth_uid: string;
   learner_code: string;
+  notify_email?: string;
   created_at: string;
 }
 

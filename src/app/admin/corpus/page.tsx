@@ -22,6 +22,7 @@ import {
   QrCode,
   BarChart3,
   Layers,
+  Mail,
 } from 'lucide-react';
 import { useHanUp, isMasterEmail } from '../../../context/HanUpContext';
 import {
@@ -42,6 +43,7 @@ import {
   getAllCorpusAdminData,
   saveAdminCorpusReviewToFirestore,
   upsertCorpusTopic,
+  getLearnerNotifyEmailByCode,
 } from '../../../lib/corpus/db';
 
 function escapeCsvCell(val: unknown): string {
@@ -100,6 +102,8 @@ export default function CorpusAdminWorkstationPage() {
   const [editSentences, setEditSentences] = useState<SentenceAnnotationItem[]>([]);
   const [editExpertFeedback, setEditExpertFeedback] = useState<string>('');
   const [isSavingReview, setIsSavingReview] = useState<boolean>(false);
+  const [sendEmailOnApprove, setSendEmailOnApprove] = useState<boolean>(true);
+  const [manualMailtoHref, setManualMailtoHref] = useState<string | null>(null);
 
   // Tab 2: AI Topic Designer & New Topic States
   const [newTopicBand, setNewTopicBand] =
@@ -288,6 +292,7 @@ export default function CorpusAdminWorkstationPage() {
     setIsSavingReview(true);
     setErrorBanner(null);
     setSaveNotice(null);
+    setManualMailtoHref(null);
     try {
       await saveAdminCorpusReviewToFirestore({
         submissionId: activeSub.submission_id,
@@ -322,10 +327,61 @@ export default function CorpusAdminWorkstationPage() {
         )
       );
 
+      let emailNoticeSuffix = '';
+      if (sendEmailOnApprove) {
+        const learnerEmail = await getLearnerNotifyEmailByCode(
+          activeSub.learner_code
+        );
+        if (learnerEmail) {
+          const originUrl =
+            typeof window !== 'undefined'
+              ? `${window.location.origin}/corpus`
+              : 'https://hanup-platform.vercel.app/corpus';
+          try {
+            const mailRes = await fetch('/api/corpus/notify-learner', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                recipientEmail: learnerEmail,
+                topicTitle: activeSub.topic_snapshot.title,
+                submissionId: activeSub.submission_id,
+                totalScore: editRubricScores.total_score,
+                expertFeedback: editExpertFeedback,
+                portalUrl: originUrl,
+              }),
+            });
+            const mailJson = await mailRes.json();
+            if (
+              mailJson?.channel === 'resend_email' ||
+              mailJson?.channel === 'webhook_email'
+            ) {
+              emailNoticeSuffix =
+                ' ✉️ 학습자 이메일로 [선생님 1:1 첨삭 완료] 알림 메일이 자동 발송되었습니다!';
+            } else {
+              const mailSubject = encodeURIComponent(
+                `[한업 HanUp] 작성하신 한국어 글('${activeSub.topic_snapshot.title}')의 선생님 1:1 첨삭이 완료되었습니다!`
+              );
+              const mailBody = encodeURIComponent(
+                `안녕하세요!\n\n작성하신 한국어 글('${activeSub.topic_snapshot.title}')의 한국어교육 전문가 1:1 첨삭이 완료되었습니다.\n종합 점수: ${editRubricScores.total_score}/100점\n\n아래 링크에서 문장별 교정 내역과 진단 성적표 이미지를 확인해 보세요:\n${originUrl}`
+              );
+              setManualMailtoHref(
+                `mailto:${learnerEmail}?subject=${mailSubject}&body=${mailBody}`
+              );
+              emailNoticeSuffix =
+                ' (자동 메일 발송을 위해 RESEND_API_KEY를 설정하거나, 우측 버튼으로 메일 앱에서 바로 알림을 보낼 수 있습니다)';
+            }
+          } catch {
+            emailNoticeSuffix = ' (이메일 알림 발송 중 일시적 지연이 발생했습니다)';
+          }
+        } else {
+          emailNoticeSuffix =
+            ' (※ 이 학습자는 알림용 이메일이 등록되지 않아 화면에만 즉시 반영되었습니다)';
+        }
+      }
+
       setSaveNotice(
-        `✅ [${activeSub.submission_id} / 학습자 ${activeSub.learner_code}] 문장별 오류 주석 및 최종 첨삭이 저장되었습니다!`
+        `✅ [${activeSub.submission_id} / 학습자 ${activeSub.learner_code}] 문장별 오류 주석 및 최종 첨삭이 저장되었습니다!${emailNoticeSuffix}`
       );
-      setTimeout(() => setSaveNotice(null), 4000);
     } catch (err: any) {
       setErrorBanner(err?.message || '검수 저장 중 오류가 발생했습니다.');
     } finally {
@@ -890,9 +946,32 @@ export default function CorpusAdminWorkstationPage() {
       )}
 
       {saveNotice && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-black flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{saveNotice}</span>
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-black flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{saveNotice}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {manualMailtoHref && (
+              <a
+                href={manualMailtoHref}
+                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs inline-flex items-center gap-1.5 shadow-xs"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>메일 앱으로 바로 알림 보내기</span>
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSaveNotice(null);
+                setManualMailtoHref(null);
+              }}
+              className="text-emerald-700 hover:text-emerald-900 px-2"
+            >
+              ✕
+            </button>
+          </div>
         </div>
       )}
 
@@ -1319,12 +1398,25 @@ export default function CorpusAdminWorkstationPage() {
                   />
                 </div>
 
-                <div className="flex justify-end">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={sendEmailOnApprove}
+                      onChange={(e) => setSendEmailOnApprove(e.target.checked)}
+                      className="w-4 h-4 accent-indigo-600 rounded"
+                    />
+                    <Mail className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>
+                      검수 승인 완료 시 학습자 이메일로 <strong>[1:1 첨삭 도착 알림]</strong> 자동 발송
+                    </span>
+                  </label>
+
                   <button
                     type="button"
                     onClick={handleSaveAdminReview}
                     disabled={isSavingReview}
-                    className="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm inline-flex items-center gap-2 shadow-md cursor-pointer"
+                    className="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
                     <span>

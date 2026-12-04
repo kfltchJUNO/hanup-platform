@@ -18,6 +18,12 @@ import {
   KeyRound,
   ChevronRight,
   Clock,
+  Download,
+  Printer,
+  TrendingUp,
+  Target,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { useHanUp } from '../../context/HanUpContext';
 import {
@@ -38,6 +44,7 @@ import {
   getCorpusLearnerByAuthUid,
   getCorpusLearnerByPasscode,
   registerCorpusLearnerTransaction,
+  syncLearnerNotifyEmail,
   getAllCorpusTopics,
   filterAvailableTopicsForLearner,
   submitCorpusEssayTransaction,
@@ -45,6 +52,11 @@ import {
   recordLearnerViewedFeedback,
   getAllCorpusAdminData,
 } from '../../lib/corpus/db';
+import {
+  computeLearnerWeaknessReport,
+  downloadDiagnosticReportCardPng,
+  getAchievementTierLabel,
+} from '../../lib/corpus/reportCardCanvas';
 
 const LOCAL_PASSCODE_KEY = 'hanup_corpus_learner_passcode_v1';
 
@@ -98,14 +110,18 @@ export default function LearnerCorpusPortalPage() {
   const pasteBlockedCountRef = useRef<number>(0);
   const hasStartedTypingRef = useRef<boolean>(false);
 
-  // 6. Loading & Error States
+  // 6. Loading, Error & Report UI States
   const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
   const [isRegistering, setIsRegistering] = useState<boolean>(false);
   const [isSubmittingEssay, setIsSubmittingEssay] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showWeaknessDetails, setShowWeaknessDetails] = useState<boolean>(true);
+  const [reportDownloadedNotice, setReportDownloadedNotice] = useState<boolean>(false);
 
   const effectiveAuthUid =
     firebaseUser?.uid || (isLoggedIn ? currentUser.uid : '');
+  const effectiveAuthEmail =
+    firebaseUser?.email || (isLoggedIn ? currentUser.email : '') || '';
 
   // =========================================================================
   // A. In-App Browser Detection & Automatic Chrome / Samsung Internet Redirect
@@ -160,6 +176,9 @@ export default function LearnerCorpusPortalPage() {
       // 1. Check Google / Email Auth UID mapping first
       if (authUid) {
         foundLearner = await getCorpusLearnerByAuthUid(authUid);
+        if (foundLearner && effectiveAuthEmail) {
+          syncLearnerNotifyEmail(authUid, effectiveAuthEmail);
+        }
       }
 
       // 2. Fallback: Check device localStorage passcode if present
@@ -303,6 +322,7 @@ export default function LearnerCorpusPortalPage() {
     try {
       const profile = await registerCorpusLearnerTransaction({
         authUid: effectiveAuthUid,
+        notifyEmail: effectiveAuthEmail || undefined,
         ageGroupOrBirth: ageInput.trim() || '20대',
         nationalityCode: natObj.code,
         nationalityLabel: natObj.label,
@@ -1072,241 +1092,427 @@ export default function LearnerCorpusPortalPage() {
       {/* ================================================================= */}
       {/* TAB 2: MY SUBMITTED ESSAYS & AI / EXPERT FEEDBACK VIEW            */}
       {/* ================================================================= */}
-      {activeTab === 'history' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: My Submissions List (4 cols) */}
-          <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
-            <h2 className="text-sm font-black text-slate-900 flex items-center gap-1.5 border-b border-slate-100 pb-3">
-              <FileText className="w-4 h-4 text-indigo-600" />
-              <span>내가 작성한 글 목록 ({mySubmissions.length}편)</span>
-            </h2>
+      {activeTab === 'history' && (() => {
+        const weaknessReport = computeLearnerWeaknessReport(mySubmissions);
+        const selectedTier = selectedSubmission
+          ? getAchievementTierLabel(
+              selectedSubmission.final_rubric_scores.total_score,
+              selectedSubmission.learner_snapshot.proficiency_band
+            )
+          : null;
 
-            {mySubmissions.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-400 space-y-2">
-                <p>아직 제출한 글이 없습니다.</p>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('write')}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-black text-xs"
-                >
-                  첫 글 작성하러 가기
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {mySubmissions.map((sub) => {
-                  const isSelected =
-                    selectedSubmission?.submission_id === sub.submission_id;
-                  const isApproved = sub.review_status === 'admin_approved';
-                  return (
-                    <button
-                      key={sub.submission_id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSubmission(sub);
-                        recordLearnerViewedFeedback(
-                          sub.submission_id,
-                          sub.learner_view_count
-                        );
-                      }}
-                      className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1.5 ${
-                        isSelected
-                          ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
-                          : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-white'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between text-[11px] font-black">
-                        <span>
-                          #{sub.submission_seq}회차 · {sub.submission_id}
-                        </span>
+        return (
+          <div className="space-y-6">
+            {/* Feature 3: 누적 약점 리포트 & 오답 노트 자동 집계 카드 */}
+            {mySubmissions.length > 0 && (
+              <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 text-amber-300 text-[11px] font-black">
+                      <Target className="w-3.5 h-3.5" />
+                      <span>누적 학습 분석 · 내가 자주 틀리는 약점 리포트</span>
+                    </div>
+                    <h2 className="text-base sm:text-lg font-black">
+                      지금까지 총 {weaknessReport.totalEssays}편 작성 · 평균{' '}
+                      <span className="text-amber-300">
+                        {weaknessReport.averageScore}점
+                      </span>
+                      {weaknessReport.totalEssays >= 2 && (
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] ${
-                            isApproved
-                              ? isSelected
-                                ? 'bg-amber-300 text-slate-950'
-                                : 'bg-emerald-100 text-emerald-800'
-                              : isSelected
-                              ? 'bg-white/20 text-white'
-                              : 'bg-amber-100 text-amber-800'
+                          className={`ml-2 text-xs px-2 py-0.5 rounded-full font-black ${
+                            weaknessReport.scoreDelta >= 0
+                              ? 'bg-emerald-500/25 text-emerald-300'
+                              : 'bg-white/15 text-indigo-200'
                           }`}
                         >
-                          {isApproved
-                            ? '✓ 선생님 최종 첨삭 완료'
-                            : '⏳ AI 1차 완료 · 선생님 확인중'}
-                        </span>
-                      </div>
-                      <div className="text-xs font-black truncate">
-                        {sub.topic_snapshot.title}
-                      </div>
-                      <div className="text-[11px] opacity-80 flex items-center justify-between">
-                        <span>{sub.char_count}자</span>
-                        <span>
-                          총점 {sub.final_rubric_scores.total_score}/100점
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Right: Detailed Rubric + Sentence-by-Sentence Error & Correction View (8 cols) */}
-          <div className="lg:col-span-8 space-y-5">
-            {!selectedSubmission ? (
-              <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center text-xs text-slate-400">
-                좌측 목록에서 확인할 글을 선택해 주세요.
-              </div>
-            ) : (
-              <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-7 space-y-6 shadow-xs">
-                {/* Status & Header */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-xs font-black font-mono">
-                        작문 번호: {selectedSubmission.submission_id}
-                      </span>
-                      {selectedSubmission.review_status === 'admin_approved' ? (
-                        <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>한국어교육 전문가 최종 검수·첨삭 완료</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
-                          <Clock className="w-3.5 h-3.5 text-amber-700" />
-                          <span>AI 1차 즉시 점검 결과 (전문가 선생님 2차 정밀 검수 대기중)</span>
+                          <TrendingUp className="w-3 h-3 inline mr-1" />
+                          첫 글 대비{' '}
+                          {weaknessReport.scoreDelta >= 0
+                            ? `+${weaknessReport.scoreDelta}점 성장`
+                            : `${weaknessReport.scoreDelta}점`}
                         </span>
                       )}
-                    </div>
-                    <h3 className="text-base sm:text-lg font-black text-slate-900">
-                      {selectedSubmission.topic_snapshot.title}
-                    </h3>
+                    </h2>
                   </div>
 
-                  <div className="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-center">
-                    <div className="text-[10px] font-bold text-indigo-200">
-                      종합 점수
-                    </div>
-                    <div className="text-xl font-black">
-                      {selectedSubmission.final_rubric_scores.total_score}
-                      <span className="text-xs font-normal">/100</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4-Dimension Analytic Rubric Score Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {ANALYTIC_RUBRIC_DIMENSIONS.map((dim) => {
-                    const score =
-                      selectedSubmission.final_rubric_scores[dim.key];
-                    return (
-                      <div
-                        key={dim.key}
-                        className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1"
-                      >
-                        <div className="text-[11px] font-black text-slate-600">
-                          {dim.title}
-                        </div>
-                        <div className="text-base font-black text-indigo-700">
-                          {score} <span className="text-xs text-slate-400">/ 25점</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Overall Feedback Box */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
-                  <div className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-indigo-600" />
+                  <button
+                    type="button"
+                    onClick={() => setShowWeaknessDetails((prev) => !prev)}
+                    className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                  >
                     <span>
-                      {selectedSubmission.review_status === 'admin_approved'
-                        ? '선생님의 종합 첨삭 코멘트'
-                        : 'AI 작문 교사의 1차 종합 코멘트'}
+                      {showWeaknessDetails ? '약점 리포트 접기' : '약점 리포트 자세히 보기'}
                     </span>
-                  </div>
-                  <p className="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
-                    {selectedSubmission.expert_overall_feedback}
-                  </p>
+                    {showWeaknessDetails ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </button>
                 </div>
 
-                {/* Sentence-by-Sentence Error Tags & Dual Correction Table */}
-                <div className="space-y-3">
-                  <h4 className="text-sm font-black text-slate-900">
-                    문장별 정밀 첨삭 (원문 ➔ 최소 문법 교정 ➔ 자연스러운 한국어 표현)
-                  </h4>
+                {showWeaknessDetails && (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2 border-t border-white/10">
+                    {/* TOP 3 Recurring Error Types + Coaching Tips */}
+                    <div className="lg:col-span-6 space-y-2.5">
+                      <div className="text-xs font-black text-indigo-200">
+                        📌 나의 반복 오류 TOP 3 (총 {weaknessReport.totalSentences}문장 분석 결과)
+                      </div>
+                      {weaknessReport.topErrors.length === 0 ? (
+                        <div className="p-4 rounded-2xl bg-white/10 text-xs text-emerald-200 font-bold">
+                          🎉 지금까지 작성하신 문장에서 반복 오류가 거의 발견되지 않았습니다! 다음 주제에 도전해 보세요.
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {weaknessReport.topErrors.slice(0, 3).map((errItem, idx) => (
+                            <div
+                              key={errItem.code}
+                              className="p-3.5 rounded-2xl bg-white/10 border border-white/10 space-y-1.5 text-xs"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-black text-white">
+                                  {idx + 1}위. {errItem.shortLabel} ({errItem.code})
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-black text-[11px]">
+                                  {errItem.count}회 · 전체의 {errItem.percentage}%
+                                </span>
+                              </div>
+                              <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-amber-400"
+                                  style={{ width: `${Math.max(8, errItem.percentage)}%` }}
+                                />
+                              </div>
+                              <p className="text-[11px] text-indigo-100/90 leading-relaxed">
+                                💡 {errItem.tip}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
 
-                  <div className="space-y-3">
-                    {selectedSubmission.final_sentences.map((sent) => (
-                      <div
-                        key={sent.sentence_index}
-                        className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-black text-slate-900">
-                            문장 S{sent.sentence_index}
+                    {/* Auto-collected Personal Mistake Review Notebook */}
+                    <div className="lg:col-span-6 space-y-2.5">
+                      <div className="text-xs font-black text-indigo-200">
+                        📒 나만의 자동 오답 노트 (최근 교정된 핵심 문장)
+                      </div>
+                      {weaknessReport.recentMistakeNotes.length === 0 ? (
+                        <div className="p-4 rounded-2xl bg-white/10 text-xs text-indigo-100">
+                          아직 교정된 오답 문장이 없습니다. 전문가 검수가 완료되면 이 자리에 맞춤형 복습 문장이 자동으로 쌓입니다.
+                        </div>
+                      ) : (
+                        <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                          {weaknessReport.recentMistakeNotes.map((note, idx) => (
+                            <div
+                              key={`${note.submissionId}_${note.sentence.sentence_index}_${idx}`}
+                              className="p-3 rounded-2xl bg-white/10 border border-white/10 space-y-1 text-[11px]"
+                            >
+                              <div className="flex items-center justify-between gap-2 text-indigo-200 font-bold">
+                                <span className="truncate">{note.topicTitle}</span>
+                                <span className="shrink-0 text-amber-300 font-black">
+                                  {note.sentence.error_tags.join(', ')}
+                                </span>
+                              </div>
+                              <div className="text-rose-200/90 line-through">
+                                {note.sentence.original_sentence}
+                              </div>
+                              <div className="text-emerald-300 font-bold">
+                                ➔ {note.sentence.natural_upgraded_sentence}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left: My Submissions List (4 cols) */}
+              <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200 p-5 space-y-3 print:hidden">
+                <h2 className="text-sm font-black text-slate-900 flex items-center gap-1.5 border-b border-slate-100 pb-3">
+                  <FileText className="w-4 h-4 text-indigo-600" />
+                  <span>내가 작성한 글 목록 ({mySubmissions.length}편)</span>
+                </h2>
+
+                {mySubmissions.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-slate-400 space-y-2">
+                    <p>아직 제출한 글이 없습니다.</p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('write')}
+                      className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-black text-xs"
+                    >
+                      첫 글 작성하러 가기
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {mySubmissions.map((sub) => {
+                      const isSelected =
+                        selectedSubmission?.submission_id === sub.submission_id;
+                      const isApproved = sub.review_status === 'admin_approved';
+                      return (
+                        <button
+                          key={sub.submission_id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSubmission(sub);
+                            recordLearnerViewedFeedback(
+                              sub.submission_id,
+                              sub.learner_view_count
+                            );
+                          }}
+                          className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1.5 ${
+                            isSelected
+                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                              : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-white'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[11px] font-black">
+                            <span>
+                              #{sub.submission_seq}회차 · {sub.submission_id}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] ${
+                                isApproved
+                                  ? isSelected
+                                    ? 'bg-amber-300 text-slate-950'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                  : isSelected
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {isApproved
+                                ? '✓ 선생님 최종 첨삭 완료'
+                                : '⏳ AI 1차 완료 · 선생님 확인중'}
+                            </span>
+                          </div>
+                          <div className="text-xs font-black truncate">
+                            {sub.topic_snapshot.title}
+                          </div>
+                          <div className="text-[11px] opacity-80 flex items-center justify-between">
+                            <span>{sub.char_count}자</span>
+                            <span>
+                              총점 {sub.final_rubric_scores.total_score}/100점
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Detailed Rubric + Shareable Report Card Export + Sentence Corrections (8 cols) */}
+              <div className="lg:col-span-8 space-y-5">
+                {!selectedSubmission ? (
+                  <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center text-xs text-slate-400">
+                    좌측 목록에서 확인할 글을 선택해 주세요.
+                  </div>
+                ) : (
+                  <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-7 space-y-6 shadow-xs">
+                    {/* Status & Header */}
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-xs font-black font-mono">
+                            작문 번호: {selectedSubmission.submission_id}
                           </span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {sent.error_tags.length === 0 ? (
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px]">
-                                ✓ 오류 없음 (정확한 문장)
-                              </span>
-                            ) : (
-                              sent.error_tags.map((code) => {
-                                const tagMeta = SENTENCE_ERROR_TAGS.find(
-                                  (t) => t.code === code
-                                );
-                                return (
-                                  <span
-                                    key={code}
-                                    className={`px-2 py-0.5 rounded-full border font-black text-[10px] ${
-                                      tagMeta?.badgeClass ||
-                                      'bg-rose-100 text-rose-800'
-                                    }`}
-                                  >
-                                    {tagMeta?.shortLabel || code}
-                                  </span>
-                                );
-                              })
-                            )}
-                          </div>
+                          {selectedSubmission.review_status === 'admin_approved' ? (
+                            <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>한국어교육 전문가 최종 검수·첨삭 완료</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
+                              <Clock className="w-3.5 h-3.5 text-amber-700" />
+                              <span>AI 1차 즉시 점검 결과 (전문가 선생님 2차 검수 대기중 · 완료 시 이메일 안내)</span>
+                            </span>
+                          )}
                         </div>
-
-                        <div className="space-y-1.5">
-                          <div className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700">
-                            <span className="font-black text-slate-500 mr-2">
-                              [내가 쓴 문장]
+                        <h3 className="text-base sm:text-lg font-black text-slate-900">
+                          {selectedSubmission.topic_snapshot.title}
+                        </h3>
+                        {selectedTier && (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-800 text-[11px] font-black">
+                            <Award className="w-3.5 h-3.5 text-indigo-600" />
+                            <span>
+                              {selectedTier.badge} · {selectedTier.levelDesc}
                             </span>
-                            {sent.original_sentence}
-                          </div>
-                          <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-slate-900">
-                            <span className="font-black text-amber-800 mr-2">
-                              [문법·맞춤법 교정]
-                            </span>
-                            {sent.minimal_corrected_sentence}
-                          </div>
-                          <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-indigo-950">
-                            <span className="font-black text-indigo-700 mr-2">
-                              [자연스러운 추천 표현]
-                            </span>
-                            {sent.natural_upgraded_sentence}
-                          </div>
-                        </div>
-
-                        {sent.explanation_ko && (
-                          <div className="text-[11px] text-slate-600 font-medium pl-1">
-                            💡 <strong>첨삭 설명:</strong> {sent.explanation_ko}
                           </div>
                         )}
                       </div>
-                    ))}
+
+                      <div className="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-center shrink-0">
+                        <div className="text-[10px] font-bold text-indigo-200">
+                          종합 점수
+                        </div>
+                        <div className="text-xl font-black">
+                          {selectedSubmission.final_rubric_scores.total_score}
+                          <span className="text-xs font-normal">/100</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Feature 1: 1-Click Shareable Diagnostic Report Card PNG & PDF Save Bar */}
+                    <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-amber-50 border border-indigo-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                          <Award className="w-4 h-4 text-indigo-600" />
+                          <span>나의 한국어 쓰기 진단 성적표 소장 & SNS 공유</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600">
+                          4대 영역 점수와 전문가 총평이 담긴 원페이지 진단 성적표를 고화질 이미지(PNG) 또는 PDF로 저장하세요!
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            downloadDiagnosticReportCardPng(selectedSubmission);
+                            setReportDownloadedNotice(true);
+                            setTimeout(() => setReportDownloadedNotice(false), 3000);
+                          }}
+                          className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>
+                            {reportDownloadedNotice
+                              ? '✓ 진단서 이미지 저장됨!'
+                              : '📸 진단 성적표 이미지 저장 (PNG)'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>PDF / 인쇄</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 4-Dimension Analytic Rubric Score Cards */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {ANALYTIC_RUBRIC_DIMENSIONS.map((dim) => {
+                        const score =
+                          selectedSubmission.final_rubric_scores[dim.key];
+                        return (
+                          <div
+                            key={dim.key}
+                            className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1"
+                          >
+                            <div className="text-[11px] font-black text-slate-600">
+                              {dim.title}
+                            </div>
+                            <div className="text-base font-black text-indigo-700">
+                              {score} <span className="text-xs text-slate-400">/ 25점</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Overall Feedback Box */}
+                    <div className="p-4 sm:p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
+                      <div className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-indigo-600" />
+                        <span>
+                          {selectedSubmission.review_status === 'admin_approved'
+                            ? '선생님의 종합 첨삭 코멘트'
+                            : 'AI 작문 교사의 1차 종합 코멘트'}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
+                        {selectedSubmission.expert_overall_feedback}
+                      </p>
+                    </div>
+
+                    {/* Sentence-by-Sentence Error Tags & Dual Correction Table */}
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-black text-slate-900">
+                        문장별 정밀 첨삭 (원문 ➔ 최소 문법 교정 ➔ 자연스러운 한국어 표현)
+                      </h4>
+
+                      <div className="space-y-3">
+                        {selectedSubmission.final_sentences.map((sent) => (
+                          <div
+                            key={sent.sentence_index}
+                            className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-black text-slate-900">
+                                문장 S{sent.sentence_index}
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {sent.error_tags.length === 0 ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px]">
+                                    ✓ 오류 없음 (정확한 문장)
+                                  </span>
+                                ) : (
+                                  sent.error_tags.map((code) => {
+                                    const tagMeta = SENTENCE_ERROR_TAGS.find(
+                                      (t) => t.code === code
+                                    );
+                                    return (
+                                      <span
+                                        key={code}
+                                        className={`px-2 py-0.5 rounded-full border font-black text-[10px] ${
+                                          tagMeta?.badgeClass ||
+                                          'bg-rose-100 text-rose-800'
+                                        }`}
+                                      >
+                                        {tagMeta?.shortLabel || code}
+                                      </span>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <div className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700">
+                                <span className="font-black text-slate-500 mr-2">
+                                  [내가 쓴 문장]
+                                </span>
+                                {sent.original_sentence}
+                              </div>
+                              <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-slate-900">
+                                <span className="font-black text-amber-800 mr-2">
+                                  [문법·맞춤법 교정]
+                                </span>
+                                {sent.minimal_corrected_sentence}
+                              </div>
+                              <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-indigo-950">
+                                <span className="font-black text-indigo-700 mr-2">
+                                  [자연스러운 추천 표현]
+                                </span>
+                                {sent.natural_upgraded_sentence}
+                              </div>
+                            </div>
+
+                            {sent.explanation_ko && (
+                              <div className="text-[11px] text-slate-600 font-medium pl-1">
+                                💡 <strong>첨삭 설명:</strong> {sent.explanation_ko}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

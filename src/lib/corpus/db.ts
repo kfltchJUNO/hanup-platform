@@ -122,11 +122,57 @@ export async function getCorpusLearnerByPasscode(
 }
 
 /**
+ * Sync learner's notification email ONLY into isolated `corpus_auth_map/{authUid}`
+ * (Never written to `corpus_learners` or `corpus_submissions`)
+ */
+export async function syncLearnerNotifyEmail(
+  authUid: string,
+  notifyEmail: string
+): Promise<void> {
+  const cleanEmail = (notifyEmail || '').trim();
+  if (!authUid || !cleanEmail || !cleanEmail.includes('@')) return;
+  try {
+    const db = getCorpusDb();
+    const mapRef = doc(db, CORPUS_COLLECTIONS.AUTH_MAP, authUid);
+    const snap = await getDoc(mapRef);
+    if (snap.exists() && snap.data()?.notify_email !== cleanEmail) {
+      await updateDoc(mapRef, { notify_email: cleanEmail });
+    }
+  } catch {
+    // Non-blocking background sync
+  }
+}
+
+/**
+ * Researcher-only lookup: find isolated notification email by `learner_code`
+ * Used solely when Admin clicks "검수 승인 완료" to trigger student email alert
+ */
+export async function getLearnerNotifyEmailByCode(
+  learnerCode: string
+): Promise<string | null> {
+  if (!learnerCode) return null;
+  try {
+    const db = getCorpusDb();
+    const q = query(
+      collection(db, CORPUS_COLLECTIONS.AUTH_MAP),
+      where('learner_code', '==', learnerCode)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return null;
+    const data = snap.docs[0].data() as CorpusAuthMapping;
+    return data?.notify_email || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Atomically register a new learner profile with a guaranteed unique passcode (`JAP2918vf`)
  * using Firestore `runTransaction`.
  */
 export async function registerCorpusLearnerTransaction(params: {
   authUid: string;
+  notifyEmail?: string;
   ageGroupOrBirth: string;
   nationalityCode: string;
   nationalityLabel: string;
@@ -141,6 +187,7 @@ export async function registerCorpusLearnerTransaction(params: {
 }): Promise<CorpusLearnerProfile> {
   const {
     authUid,
+    notifyEmail,
     ageGroupOrBirth,
     nationalityCode,
     nationalityLabel,
@@ -219,6 +266,9 @@ export async function registerCorpusLearnerTransaction(params: {
       const mapping: CorpusAuthMapping = {
         auth_uid: authUid,
         learner_code: chosenCode,
+        ...(notifyEmail && notifyEmail.includes('@')
+          ? { notify_email: notifyEmail.trim() }
+          : {}),
         created_at: nowIso,
       };
 
