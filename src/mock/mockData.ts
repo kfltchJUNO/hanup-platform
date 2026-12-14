@@ -11,6 +11,8 @@ import {
   HomeworkTask,
   HomeworkCreditPack,
 } from '../types/hanup';
+import { TOPIK_PREP_BLOCKS_4_TO_12 } from './topikPrepData';
+import { TOPIK_PREP_ITEMS_3_TO_12 } from './topikPrepItems';
 
 // ==========================================
 // 1. Series Master Definitions (A: TOPIK 4종, B: 생활한국어 4단계)
@@ -24,18 +26,18 @@ export const MOCK_SERIES: HanUpSeries[] = [
     stageName: '준비편 (1~2급)',
     titleKo: '한업 TOPIK 준비편 (1~2급)',
     titleZh: '韩升 TOPIK 准备篇 (1~2级)',
-    descriptionKo: '듣기·읽기 위주 기초 집중 훈련 및 기본 어휘 300선 마스터',
-    descriptionZh: '聚焦听力精听与基础阅读，2周夯实初级核心词汇与日常句型',
+    descriptionKo: 'TOPIK I (1~2급) 듣기·읽기 전 유형 완전 정복 · 12강 실전 48문항 마스터',
+    descriptionZh: '系统覆盖 TOPIK I 听力与阅读全题型，4周12课夯实初级核心词汇与日常句型',
     targetLevelText: '1~2급',
-    durationWeeks: 2,
-    schedulePace: '주2회 회당 40분',
+    durationWeeks: 4,
+    schedulePace: '주3회 회당 40분 (4주 12강)',
     sessionMinutes: 40,
     price: { usd: 0, krw: 0, cny: 0, isFree: true, label: '무료 체험' },
-    badgeText: '무료 체험 $0',
+    badgeText: '1~2회 무료 체험',
     accentColor: '#10b981',
     themeColor: 'mint',
     iconName: 'GraduationCap',
-    chaptersCount: 4,
+    chaptersCount: 12,
     surveyTriggerAfterChapters: 2,
   },
   {
@@ -915,59 +917,8 @@ export const MOCK_AUTHORING_BLOCKS: AuthoringBlock[] = [
     qrBridgeUrl: 'https://hanup.ai/study/hanup_topik_prep/ch_prep_03?qr=prep_traffic',
     updatedAt: '2024-10-15T18:00:00Z',
   },
-  {
-    blockId: 'blk_topik_prep_04',
-    seriesId: 'hanup_topik_prep',
-    chapterId: 'ch_prep_04',
-    chapterTitle: '제4장: 일상 대화 총정리 & 모의평가',
-    orderIndex: 4,
-    blockType: 'concept_note',
-    title: 'TOPIK I 준비편 4회: 일상 대화 총정리 & 실전 모의평가',
-    koContent: `[상황 1: 한국 생활 총정리 종합 인터뷰]
-교수: 지난 2주 동안 배운 한국어 표현 중 가장 유익했던 표현은 무엇이었나요?
-학생: 약속을 미룰 때 쓰는 '급한 일이 생겨서요'와 쇼핑할 때 쓰는 '사이즈 교환' 표현이었습니다.
-교수: 훌륭합니다. 초급 과정의 핵심은 실생활에서 주저 없이 자신의 생각과 상황을 전달하는 것입니다.
-
-[상황 2: TOPIK I 시험 당일 유의사항]
-1. 컴퓨터용 사인펜과 수험표, 신분증을 반드시 지참하십시오.
-2. 듣기 평가는 한 번만 방송되므로(일부 문항 제외), 방송 전에 미리 보기 지문을 빠르게 훑어보아야 합니다.
-3. 모르는 문제가 나오더라도 빈칸으로 남겨두지 말고 가장 가능성 높은 보기를 마킹하세요.`,
-    zhExplanation: '【TOPIK I 准备篇 第4课：初级考前总复习与真题冲刺】全面串讲1~3课核心句型，并掌握实战考场时间管理策略。',
-    multilingualExplanations: {
-      ko: '【TOPIK I 준비편 4회: 실전 총정리】 1~3회차에서 학습한 일과, 약속, 쇼핑, 교통 표현을 총망라하고 TOPIK I 실전 시험 대응 팁을 정리합니다.',
-      en: '【TOPIK I Prep Unit 4: Comprehensive Review & Real Exam Prep】 Review Units 1-3 core vocabulary and practice exam day time management strategies.',
-      ja: '【TOPIK I 準備編 第4回：総復習と実戦模擬テスト】 1〜3回で学んだ表現を総復習し、本番試験での注意点を確認します。',
-      zh: '【TOPIK I 准备篇 第4课：初级考前总复习与真题冲刺】全面串讲1~3课核心句型，并掌握实战考场时间管理策略。',
-      vi: '【TOPIK I Chuẩn bị Bài 4: Tổng ôn tập & Đề thi thử】 Tổng hợp kiến thức 3 bài trước và hướng dẫn kỹ năng làm bài thi TOPIK I.',
-      my: '【TOPIK I အခြေခံ အဆင့် ၄- ပြည့်စုံသော ပြန်လည်သုံးသပ်ခြင်းနှင့် စာမေးပွဲ အထောက်အကူပြု လမ်းညွှန်】',
-    },
-    vocabAnnotations: [
-      {
-        word: '신분증을 지참하다',
-        zhMeaning: '携带身份证件',
-        enMeaning: 'to bring identification',
-        jaMeaning: '身分証を持参する',
-        viMeaning: 'mang theo giấy tờ tùy thân',
-        myMeaning: 'မှတ်ပုံတင် ယူဆောင်လာသည်',
-        topikLevel: 2,
-        commonChineseErrorNote: '‘지참하다(持參)’는 공공장소나 시험장에서 물건을 가지고 오는 것을 뜻하는 격식체 어휘입니다.',
-      },
-    ],
-    audioConfig: {
-      voiceId: 'eleven_ko_pro_kr',
-      mp3Url: 'https://cdn.hanup.ai/audio/prep_04_review.mp3',
-      dictationBlanks: ['유익했던', '신분증을', '지참하십시오'],
-      durationSec: 45,
-    },
-    writingRubric: {
-      targetChars: [20, 70],
-      requiredKeywords: ['신분증을 지참해야'],
-      rhetoricStructureGuide: '의무/필수를 나타내는 어미 -아/어야 하다를 사용하여 문장을 완성하십시오.',
-      modelAnswer: '시험 당일에는 반드시 본인의 신분증과 수험표를 지참해야 합니다.',
-    },
-    qrBridgeUrl: 'https://hanup.ai/study/hanup_topik_prep/ch_prep_04?qr=prep_review',
-    updatedAt: '2024-10-15T18:00:00Z',
-  },
+  // [2순위 완성] TOPIK I 준비편 제4회 ~ 제12회 출판급 원고 9개 (총 12강 완비)
+  ...TOPIK_PREP_BLOCKS_4_TO_12,
 
   // =========================================================================
   // [1순위 완성] 쓰기 53번 공식집 특강 4강 (ch_w53_01 ~ ch_w53_04) + SVG 도표 연동
@@ -2063,6 +2014,11 @@ export const MOCK_ITEM_BANK: ItemBankQuestion[] = [
     },
     liveAnalytics: { totalAttempts: 230, correctRate: 89.6, optionSelectionCounts: [206, 8, 8, 8] },
   },
+
+  // =========================================================================
+  // [2순위 완성] TOPIK I 준비편 제3회 ~ 제12회 확인 문항 40선 (총 48문항 완비)
+  // =========================================================================
+  ...TOPIK_PREP_ITEMS_3_TO_12,
 ];
 
 // ==========================================

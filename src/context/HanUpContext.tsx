@@ -564,8 +564,8 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
   const getRequiredDripDay = (seriesId: string, index: number) => {
     if (index === 0) return 1;
     if (seriesId === 'hanup_topik_prep') {
-      const schedule = [1, 3, 7, 10];
-      return schedule[index] || index * 3 + 1;
+      const schedule = [1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 24, 26];
+      return schedule[index] || index * 2 + 1;
     }
     return Math.floor(index * 2.3) + 1;
   };
@@ -585,8 +585,11 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
     }
 
     const enrolledAt = enrollment ? new Date(enrollment.enrolledAt).getTime() : Date.now();
-    // Default 2X validity period: 28 days for 2-week course, 60 days for 4-week course
-    const defaultValidityDays = seriesId.includes('challenge') || seriesId.includes('master') ? 60 : 28;
+    // Default 2X validity period: 60 days for 4-week 12-chapter courses, 28 days for short courses
+    const defaultValidityDays =
+      seriesId.includes('prep') || seriesId.includes('challenge') || seriesId.includes('master')
+        ? 60
+        : 28;
     const expiresAt = enrollment ? new Date(enrollment.expiresAt).getTime() : Date.now() + defaultValidityDays * 86400000;
     const now = Date.now();
 

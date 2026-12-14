@@ -70,6 +70,7 @@ import { CompanionOcrModal } from '../../../../components/CompanionOcrModal';
 import { EBookReaderSpread } from '../../../../components/EBookReaderSpread';
 import { Topik53ChartSvg } from '../../../../components/Topik53ChartSvg';
 import { ALL_SYLLABUS_CHAPTERS } from '../../../../mock/syllabusData';
+import { TOPIK_PREP_MINI_WRITING_TASKS } from '../../../../mock/topikPrepData';
 import {
   maskEmail,
   generateLicenseToken,
@@ -130,12 +131,20 @@ export default function SmartStudyViewerPage() {
       ? seriesChapters[currentChapterIndexInSeries + 1]
       : null;
 
-  // Prep Curriculum Schedule (2-week drip: Day 1, 3, 7, 10)
+  // Prep Curriculum Schedule (4-week 12-chapter drip: Day 1 ~ Day 26)
   const prepChapterList = [
     { id: 'ch_prep_01', num: 1, title: '제1회: 하루 일과와 약속 정하기', day: 1 },
     { id: 'ch_prep_02', num: 2, title: '제2회: 쇼핑·교환과 건강 챙기기', day: 3 },
-    { id: 'ch_prep_03', num: 3, title: '제3회: 교통·길 찾기와 여행 계획', day: 7 },
-    { id: 'ch_prep_04', num: 4, title: '제4회: 일상 총정리 & 모의평가', day: 10 },
+    { id: 'ch_prep_03', num: 3, title: '제3회: 교통·길 찾기와 여행 계획', day: 5 },
+    { id: 'ch_prep_04', num: 4, title: '제4회: 식당 주문과 한국 음식 문화', day: 8 },
+    { id: 'ch_prep_05', num: 5, title: '제5회: 취미·여가 활동과 주말 보내기', day: 10 },
+    { id: 'ch_prep_06', num: 6, title: '제6회: 날씨·계절과 자연·환경 이야기', day: 12 },
+    { id: 'ch_prep_07', num: 7, title: '제7회: 집들이·초대와 감사·사과 표현', day: 15 },
+    { id: 'ch_prep_08', num: 8, title: '제8회: 병원·약국 이용과 증상 설명하기', day: 17 },
+    { id: 'ch_prep_09', num: 9, title: '제9회: 학교생활·수업과 간접화법', day: 19 },
+    { id: 'ch_prep_10', num: 10, title: '제10회: 공공기관 이용과 생활 규칙', day: 22 },
+    { id: 'ch_prep_11', num: 11, title: '제11회: 한국 문화·명절과 생활 예절', day: 24 },
+    { id: 'ch_prep_12', num: 12, title: '제12회: TOPIK I 실전 모의평가 & 총정리', day: 26 },
   ];
 
   const chapterIndex =
@@ -208,13 +217,11 @@ export default function SmartStudyViewerPage() {
         }
       : authoringBlocks.find((b) => b.seriesId === seriesId) || authoringBlocks[0]);
 
-  // Chapter Verification Questions Filtering (Prep 1-2 + Writing 53 Special 1-4)
+  // Chapter Verification Questions Filtering (Prep 1-12 + Writing 53 Special 1-4)
   const readingQuestions = itemBank.filter((item) => {
-    if (chapterId === 'ch_prep_01') {
-      return item.itemId === 'item_prep_01_read_01' || item.itemId === 'item_prep_01_read_02';
-    }
-    if (chapterId === 'ch_prep_02') {
-      return item.itemId === 'item_prep_02_read_01' || item.itemId === 'item_prep_02_read_02';
+    if (chapterId.startsWith('ch_prep_')) {
+      const numSuffix = chapterId.replace('ch_prep_', '');
+      return item.itemId.startsWith(`item_prep_${numSuffix}_read_`);
     }
     if (chapterId.startsWith('ch_w53_')) {
       const numSuffix = chapterId.replace('ch_w53_', '');
@@ -223,13 +230,13 @@ export default function SmartStudyViewerPage() {
     return false;
   });
 
-  const listeningQuestions = itemBank.filter((item) =>
-    chapterId === 'ch_prep_01'
-      ? item.itemId === 'item_prep_01_listen_01' || item.itemId === 'item_prep_01_listen_02'
-      : chapterId === 'ch_prep_02'
-      ? item.itemId === 'item_prep_02_listen_01' || item.itemId === 'item_prep_02_listen_02'
-      : false
-  );
+  const listeningQuestions = itemBank.filter((item) => {
+    if (chapterId.startsWith('ch_prep_')) {
+      const numSuffix = chapterId.replace('ch_prep_', '');
+      return item.itemId.startsWith(`item_prep_${numSuffix}_listen_`);
+    }
+    return false;
+  });
 
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [showAnswerFeedback, setShowAnswerFeedback] = useState<Record<string, boolean>>({});
@@ -300,6 +307,8 @@ export default function SmartStudyViewerPage() {
       ? '급한 일이 생겨서요'
       : chapterId === 'ch_prep_02'
       ? '길이가 좀 짧아서요'
+      : chapterId.startsWith('ch_prep_')
+      ? currentBlock.writingRubric?.modelAnswer || currentBlock.title
       : '현대 사회에서 인공지능 기술은 산업 전반에서 생산성을 비약적으로 향상시키고 있다.';
   const [soriTargetSentence, setSoriTargetSentence] = useState<string>(defaultSoriSentence);
 
@@ -523,6 +532,8 @@ export default function SmartStudyViewerPage() {
           ? '수진 씨, 미안해요! 오늘 4시에 만나기로 했는데 학교 앞에서 버스를 잘못 탔어요. 지금 반대 방향으로 가는 버스를 타서 다시 돌아가고 있어요. 30분 정도 늦을 것 같아요. 4시 30분까지 약속 장소인 서울역 앞 커피숍으로 갈게요! 급한 일이 생겨서요.'
           : chapterId === 'ch_prep_02'
           ? '손님, 어제 여기서 산 바지인데요. 집에서 다시 입어 보니까 길이가 좀 짧아서요. 혹시 한 치수 큰 사이즈로 교환할 수 있을까요? 영수증 여기 있어요.'
+          : chapterId.startsWith('ch_prep_')
+          ? currentBlock.koContent.replace(/\[.*?\]/g, '').slice(0, 320)
           : '현대 사회에서 인공지능 기술은 비약적으로 발전하고 있습니다. 그러나 알고리즘의 편향성과 일자리 감소라는 윤리적 문제를 해결하는 것이 선결 과제입니다.';
       const utterance = new SpeechSynthesisUtterance(speechText);
       utterance.lang = 'ko-KR';
@@ -857,7 +868,7 @@ export default function SmartStudyViewerPage() {
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                  <span>순차 오픈 커리큘럼 (2주 코스 • 복습 2X 보장 28일 수강):</span>
+                  <span>순차 오픈 커리큘럼 (4주 12강 코스 • 복습 2X 보장 60일 수강):</span>
                 </span>
                 <span className="text-[11px] text-slate-400 font-medium">
                   🔒 선수 회차 완료 + 예정일 도달 시 자동 잠금 해제
@@ -1171,6 +1182,8 @@ export default function SmartStudyViewerPage() {
                     ? 'TOPIK I 준비편 제1회 일과·약속 듣기 & 연음 클리닉'
                     : chapterId === 'ch_prep_02'
                     ? 'TOPIK I 준비편 제2회 쇼핑·건강 듣기 & 겹받침 연음 클리닉'
+                    : chapterId.startsWith('ch_prep_')
+                    ? `${currentBlock.chapterTitle} — 듣기 & 핵심 표현 받아쓰기`
                     : 'TOPIK 54번 핵심 구문 듣기 및 연음 클리닉'}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
@@ -1217,6 +1230,8 @@ export default function SmartStudyViewerPage() {
                       ? '급한 일이 생겨서요'
                       : chapterId === 'ch_prep_02'
                       ? '길이가 좀 짧아서요'
+                      : chapterId.startsWith('ch_prep_')
+                      ? currentBlock.writingRubric?.modelAnswer || currentBlock.title
                       : '현대 사회에서 인공지능 기술은 산업 전반에서 생산성을 비약적으로 향상시키고 있다.'
                   )
                 }
@@ -1261,6 +1276,12 @@ export default function SmartStudyViewerPage() {
                 )}
                 {chapterId === 'ch_prep_02' && (
                   <span>💡 <strong>초성 힌트:</strong> [빈칸 1: ㅉㅇㅅㅇ (짧아서요)], [빈칸 2: ㄱㅎㅎ (교환할)], [빈칸 3: ㅇㅅㅈ (영수증)]</span>
+                )}
+                {chapterId.startsWith('ch_prep_') && chapterId !== 'ch_prep_01' && chapterId !== 'ch_prep_02' && (
+                  <span>
+                    💡 <strong>핵심 받아쓰기 힌트:</strong>{' '}
+                    {(currentBlock.audioConfig?.dictationBlanks || []).map((b, i) => `[빈칸 ${i + 1}: ${b}]`).join(', ')}
+                  </span>
                 )}
                 {!chapterId.startsWith('ch_prep_') && (
                   <span>💡 <strong>초성 힌트:</strong> [빈칸 1: ㅂㅇㅈ], [빈칸 2: ㅍㅎㅅ], [빈칸 3: ㅅㄱㄱㅈ]</span>
@@ -1325,6 +1346,26 @@ export default function SmartStudyViewerPage() {
                   />
                   {' '}을 챙겨 오셨나요?"
                 </div>
+              ) : chapterId.startsWith('ch_prep_') ? (
+                <div className="space-y-3">
+                  <p className="text-xs font-bold text-slate-500">
+                    상단 [원어민 낭독]을 듣고 본 단원의 핵심 표현 {(currentBlock.audioConfig?.dictationBlanks || []).length}개를 순서대로 받아 적으세요.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {(currentBlock.audioConfig?.dictationBlanks || ['핵심 표현 1', '핵심 표현 2', '핵심 표현 3']).map((_, idx) => (
+                      <label key={idx} className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                        <span>빈칸 {idx + 1}:</span>
+                        <input
+                          type="text"
+                          placeholder={`[핵심 표현 ${idx + 1}]`}
+                          value={dictationInputs[idx] || ''}
+                          onChange={(e) => setDictationInputs({ ...dictationInputs, [idx]: e.target.value })}
+                          className="w-36 px-2.5 py-1 text-center font-bold text-blue-700 border-b-2 border-blue-600 bg-blue-50/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
               ) : (
                 <div>
                   현대 사회에서 인공지능 기술은 산업 전반에서 생산성을{' '}
@@ -1362,6 +1403,8 @@ export default function SmartStudyViewerPage() {
                   ? '정답 예시: 급한 일이 생겨서, 제시간에, 마중'
                   : chapterId === 'ch_prep_02'
                   ? '정답 예시: 짧아서요, 교환할, 영수증'
+                  : chapterId.startsWith('ch_prep_')
+                  ? `정답 예시: ${(currentBlock.audioConfig?.dictationBlanks || []).join(', ')}`
                   : '정답 예시: 비약적, 편향성, 선결 과제'}
               </span>
               <button
@@ -1393,6 +1436,17 @@ export default function SmartStudyViewerPage() {
                     • <strong>[교환할]</strong>: 물건을 다른 것으로 바꿀 때 쓰는 표준 표현<br/>
                     • <strong>[영수증]</strong>: 실제 발음 [영수쯩] (사잇소리/된소리 현상)
                   </p>
+                ) : chapterId.startsWith('ch_prep_') ? (
+                  <div className="text-emerald-800 space-y-1">
+                    <p>
+                      • <strong>핵심 받아쓰기 정답:</strong> {(currentBlock.audioConfig?.dictationBlanks || []).join(' / ')}
+                    </p>
+                    {currentBlock.writingRubric?.modelAnswer && (
+                      <p>
+                        • <strong>핵심 따라 읽기 모범 문장:</strong> {currentBlock.writingRubric.modelAnswer}
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   <p className="text-emerald-800">
                     • <strong>[비약적(飛躍的)]</strong>: 실제 발음 [비약쩍] (된소리되기 현상)<br/>
@@ -1408,6 +1462,8 @@ export default function SmartStudyViewerPage() {
                           ? '급한 일이 생겨서요'
                           : chapterId === 'ch_prep_02'
                           ? '길이가 좀 짧아서요'
+                          : chapterId.startsWith('ch_prep_')
+                          ? currentBlock.writingRubric?.modelAnswer || currentBlock.title
                           : '데이터 편향성을 해결하는 것이 건전한 상생의 선결 과제라 할 수 있다.'
                       )
                     }
@@ -1566,140 +1622,132 @@ export default function SmartStudyViewerPage() {
             <Topik53ChartSvg chapterId={chapterId} />
           )}
 
-          {/* Mini Writing Task for TOPIK Prep (1~2급 빈칸 쓰기 훈련) */}
-          {(seriesId === 'hanup_topik_prep' || chapterId.startsWith('ch_prep_')) && (
-            <div className="p-6 rounded-3xl bg-gradient-to-br from-emerald-50 via-teal-50 to-white border-2 border-emerald-300 shadow-md space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-200 pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="px-3 py-1 rounded-xl bg-emerald-600 text-white font-black text-xs shadow-xs">
-                    {chapterId === 'ch_prep_01' ? '제1회 실전 미니 쓰기' : '제2회 실전 미니 쓰기'}
-                  </span>
-                  <h3 className="font-black text-slate-900 text-base">
-                    {chapterId === 'ch_prep_01'
-                      ? '문장 완성하기: 제안/약속 표현'
-                      : '문장 완성하기: 이유 연결 표현 (-아/어서 vs -(으)니까)'}
-                  </h3>
-                </div>
-                <span className="text-xs text-emerald-800 font-bold bg-emerald-100/80 px-2.5 py-1 rounded-lg">
-                  TOPIK 1~2급 핵심 출제 포인트
-                </span>
-              </div>
+          {/* Mini Writing Task for TOPIK Prep (1~2급 12강 전체 동적 빈칸 쓰기 훈련) */}
+          {(seriesId === 'hanup_topik_prep' || chapterId.startsWith('ch_prep_')) && (() => {
+            const activeMiniTask =
+              TOPIK_PREP_MINI_WRITING_TASKS[chapterId] || TOPIK_PREP_MINI_WRITING_TASKS.ch_prep_01;
 
-              {/* Context & Blank Sentence */}
-              <div className="p-4 rounded-2xl bg-white border border-emerald-200 text-sm sm:text-base leading-relaxed text-slate-900 space-y-2">
-                <div className="text-xs font-bold text-slate-500 uppercase">
-                  {chapterId === 'ch_prep_01' ? '상황: 비가 와서 만남이 취소된 후 다음 날 약속을 제안할 때' : '상황: 집들이 파티에 친구들을 초대하는 초대장을 보낼 때'}
-                </div>
-                <div className="p-3 bg-slate-50 rounded-xl font-medium border border-slate-200">
-                  {chapterId === 'ch_prep_01' ? (
-                    <div>
-                      수진: "오늘 비가 많이 와서 못 만났네요. 내일은 날씨가 맑다고 해요. 우리 내일 ({' '}
-                      <span className="font-bold text-emerald-700 underline decoration-emerald-500 decoration-2 px-2">
-                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                      </span>{' '}
-                      )?"
-                    </div>
-                  ) : (
-                    <div>
-                      "이번 주말에 저희 집에서 파티를 해요. 맛있는 한국 음식을 많이 ({' '}
-                      <span className="font-bold text-emerald-700 underline decoration-emerald-500 decoration-2 px-2">
-                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                      </span>{' '}
-                      ) 꼭 놀러 오세요!"
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Input Form */}
-              <div className="flex flex-col sm:flex-row items-center gap-3">
-                <input
-                  type="text"
-                  placeholder={chapterId === 'ch_prep_01' ? '괄호 안에 들어갈 단어를 입력하세요 (예: 만날까요)' : '괄호 안에 들어갈 단어를 입력하세요 (예: 준비했으니까)'}
-                  value={miniWritingInput}
-                  onChange={(e) => {
-                    setMiniWritingInput(e.target.value);
-                    setMiniWritingChecked(false);
-                  }}
-                  className="flex-1 w-full px-4 py-3 rounded-2xl border-2 border-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold text-slate-900"
-                />
-                <button
-                  onClick={() => {
-                    const trimmed = miniWritingInput.trim().replace(/[?.]/g, '');
-                    setMiniWritingChecked(true);
-                    if (chapterId === 'ch_prep_01') {
-                      const isOk = trimmed === '만날까요' || trimmed === '만나요' || trimmed === '만날래요' || trimmed === '만날까요?';
-                      setMiniWritingFeedback({
-                        isCorrect: isOk,
-                        text: isOk
-                          ? '정답입니다! 👏 상대방의 의견을 묻거나 정중하게 제안할 때는 동사 어간에 "-(으)ㄹ까요?"를 붙여 "만날까요?"라고 합니다.'
-                          : '다시 한번 생각해 보세요! 💡 힌트: "만나다" + 상대방에게 제안하는 어미 "-(으)ㄹ까요?" -> "만날까요"',
-                      });
-                      if (isOk) {
-                        markChapterCompleted(seriesId, 'ch_prep_01');
-                      }
-                    } else {
-                      const isOk = trimmed.includes('준비했으니까') || trimmed.includes('만들었으니까') || trimmed.includes('준비하니까') || trimmed.includes('있으니까');
-                      setMiniWritingFeedback({
-                        isCorrect: isOk,
-                        text: isOk
-                          ? '정답입니다! 👏 뒤 문장에 청유·명령문("-세요 / -ㅂ시다")이 올 때는 "-아/어서"를 쓸 수 없으며, 반드시 "-(으)니까"를 결합해야 합니다.'
-                          : '틀렸습니다! 💡 힌트: 뒤 문장에 "오세요(명령/청유)"가 있으므로 "-아/어서"가 아닌 "-(으)니까"를 사용해 "준비했으니까"로 써야 합니다.',
-                      });
-                      if (isOk) {
-                        setHasCompletedChapter2(true);
-                        markChapterCompleted(seriesId, 'ch_prep_02');
-                      }
-                    }
-                  }}
-                  className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-md transition-all hover:scale-105 whitespace-nowrap"
-                >
-                  미니 쓰기 채점하기
-                </button>
-              </div>
-
-              {/* Instant Feedback */}
-              {miniWritingChecked && miniWritingFeedback && (
-                <div
-                  className={`p-4 rounded-2xl text-xs sm:text-sm font-sans space-y-1 ${
-                    miniWritingFeedback.isCorrect
-                      ? 'bg-emerald-100 text-emerald-950 border border-emerald-300'
-                      : 'bg-rose-100 text-rose-950 border border-rose-300'
-                  }`}
-                >
-                  <div className="font-black flex items-center gap-1.5">
-                    {miniWritingFeedback.isCorrect ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertCircle className="w-5 h-5 text-rose-600" />}
-                    <span>{miniWritingFeedback.isCorrect ? '참 잘했어요! 만점 기준을 충족했습니다.' : '오답입니다.'}</span>
-                  </div>
-                  <p className="leading-relaxed">{miniWritingFeedback.text}</p>
-                </div>
-              )}
-
-              {/* Chapter 2 Completion Banner & Survey Trigger */}
-              {(chapterId === 'ch_prep_02' || hasCompletedChapter2) && (
-                <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white shadow-xl space-y-3 border border-purple-500/40 animate-in fade-in duration-300">
+            return (
+              <div className="p-6 rounded-3xl bg-gradient-to-br from-emerald-50 via-teal-50 to-white border-2 border-emerald-300 shadow-md space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-200 pb-3">
                   <div className="flex items-center gap-2">
-                    <span className="p-1.5 rounded-lg bg-amber-400 text-slate-900 text-sm">🎉</span>
-                    <h4 className="font-black text-sm sm:text-base text-amber-300">
-                      《한업 TOPIK 준비편(1~2급 무료 체험판)》 전 과정(1회·2회) 완강!
-                    </h4>
+                    <span className="px-3 py-1 rounded-xl bg-emerald-600 text-white font-black text-xs shadow-xs">
+                      {activeMiniTask.badge}
+                    </span>
+                    <h3 className="font-black text-slate-900 text-base">
+                      {activeMiniTask.title}
+                    </h3>
                   </div>
-                  <p className="text-xs text-purple-200 leading-relaxed">
-                    축하합니다! 제1회와 제2회의 핵심 어휘·문법·듣기·읽기·미니 쓰기를 모두 완료하셨습니다.
-                    지금 1분 학술 AI 교육 요구도 설문에 참여하시면, 정규 유료 패스 <strong>20% 특별 할인 쿠폰(HANUP20WTP)</strong>이 즉시 발급됩니다.
-                  </p>
+                  <span className="text-xs text-emerald-800 font-bold bg-emerald-100/80 px-2.5 py-1 rounded-lg">
+                    TOPIK 1~2급 핵심 출제 포인트
+                  </span>
+                </div>
+
+                {/* Context & Blank Sentence */}
+                <div className="p-4 rounded-2xl bg-white border border-emerald-200 text-sm sm:text-base leading-relaxed text-slate-900 space-y-2">
+                  <div className="text-xs font-bold text-slate-500 uppercase">
+                    {activeMiniTask.situation}
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl font-medium border border-slate-200">
+                    <div>
+                      {activeMiniTask.sentenceBefore}{' '}
+                      <span className="font-bold text-emerald-700 underline decoration-emerald-500 decoration-2 px-2">
+                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                      </span>{' '}
+                      {activeMiniTask.sentenceAfter}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Input Form */}
+                <div className="flex flex-col sm:flex-row items-center gap-3">
+                  <input
+                    type="text"
+                    placeholder={activeMiniTask.placeholder}
+                    value={miniWritingInput}
+                    onChange={(e) => {
+                      setMiniWritingInput(e.target.value);
+                      setMiniWritingChecked(false);
+                    }}
+                    className="flex-1 w-full px-4 py-3 rounded-2xl border-2 border-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold text-slate-900"
+                  />
                   <button
-                    onClick={openSurveyModal}
-                    className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs shadow-lg transition-all hover:scale-105 flex items-center justify-center gap-2"
+                    onClick={() => {
+                      const trimmed = miniWritingInput.trim().replace(/[?.!]/g, '');
+                      setMiniWritingChecked(true);
+                      const isOk = activeMiniTask.acceptedKeywords.some((kw) => {
+                        const cleanKw = kw.replace(/[?.!]/g, '');
+                        return trimmed === cleanKw || trimmed.includes(cleanKw);
+                      });
+                      setMiniWritingFeedback({
+                        isCorrect: isOk,
+                        text: isOk ? activeMiniTask.correctFeedback : activeMiniTask.hintFeedback,
+                      });
+                      if (isOk) {
+                        if (chapterId === 'ch_prep_02') {
+                          setHasCompletedChapter2(true);
+                        }
+                        markChapterCompleted(seriesId, chapterId);
+                      }
+                    }}
+                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-md transition-all hover:scale-105 whitespace-nowrap"
                   >
-                    <span>🎁</span>
-                    <span>1분 설문조사 참여하고 20% 할인쿠폰 받기 (HANUP20WTP)</span>
-                    <ArrowRight className="w-4 h-4" />
+                    미니 쓰기 채점하기
                   </button>
                 </div>
-              )}
-            </div>
-          )}
+
+                {/* Instant Feedback */}
+                {miniWritingChecked && miniWritingFeedback && (
+                  <div
+                    className={`p-4 rounded-2xl text-xs sm:text-sm font-sans space-y-1 ${
+                      miniWritingFeedback.isCorrect
+                        ? 'bg-emerald-100 text-emerald-950 border border-emerald-300'
+                        : 'bg-rose-100 text-rose-950 border border-rose-300'
+                    }`}
+                  >
+                    <div className="font-black flex items-center gap-1.5">
+                      {miniWritingFeedback.isCorrect ? (
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                      ) : (
+                        <AlertCircle className="w-5 h-5 text-rose-600" />
+                      )}
+                      <span>
+                        {miniWritingFeedback.isCorrect ? '참 잘했어요! 만점 기준을 충족했습니다.' : '오답입니다.'}
+                      </span>
+                    </div>
+                    <p className="leading-relaxed">{miniWritingFeedback.text}</p>
+                  </div>
+                )}
+
+                {/* Chapter 2 Free Trial / Chapter 12 Full Completion Banner & Survey Trigger */}
+                {(chapterId === 'ch_prep_02' || chapterId === 'ch_prep_12' || hasCompletedChapter2) && (
+                  <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white shadow-xl space-y-3 border border-purple-500/40 animate-in fade-in duration-300">
+                    <div className="flex items-center gap-2">
+                      <span className="p-1.5 rounded-lg bg-amber-400 text-slate-900 text-sm">🎉</span>
+                      <h4 className="font-black text-sm sm:text-base text-amber-300">
+                        {chapterId === 'ch_prep_12'
+                          ? '《한업 TOPIK 준비편 (1~2급 · 12강)》 전 과정 완강!'
+                          : '《한업 TOPIK 준비편 (1~2급 무료 체험판)》 1~2회 완강!'}
+                      </h4>
+                    </div>
+                    <p className="text-xs text-purple-200 leading-relaxed">
+                      {chapterId === 'ch_prep_12'
+                        ? '축하합니다! TOPIK I 12강 전 과정의 핵심 어휘·문법·듣기·읽기·미니 쓰기를 모두 완료하셨습니다. 이제 3~4급 도전편으로 다음 단계를 이어가세요!'
+                        : '축하합니다! 제1회와 제2회의 핵심 어휘·문법·듣기·읽기·미니 쓰기를 모두 완료하셨습니다. 지금 1분 학술 AI 교육 요구도 설문에 참여하시면, 정규 유료 패스 20% 특별 할인 쿠폰(HANUP20WTP)이 즉시 발급됩니다.'}
+                    </p>
+                    <button
+                      onClick={openSurveyModal}
+                      className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs shadow-lg transition-all hover:scale-105 flex items-center justify-center gap-2"
+                    >
+                      <span>🎁</span>
+                      <span>1분 설문조사 참여하고 20% 할인쿠폰 받기 (HANUP20WTP)</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Real Mock Exam Header: Timer Bar & Mode Toggles */}
           <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 rounded-2xl p-4 text-white shadow-lg flex flex-wrap items-center justify-between gap-4 border border-slate-700/80">
