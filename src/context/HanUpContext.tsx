@@ -563,7 +563,7 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
 
   const getRequiredDripDay = (seriesId: string, index: number) => {
     if (index === 0) return 1;
-    if (seriesId === 'hanup_topik_prep') {
+    if (seriesId === 'hanup_topik_prep' || seriesId === 'hanup_topik_challenge' || seriesId === 'hanup_topik_master') {
       const schedule = [1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 24, 26];
       return schedule[index] || index * 2 + 1;
     }

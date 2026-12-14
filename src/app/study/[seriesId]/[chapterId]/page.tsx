@@ -71,6 +71,7 @@ import { EBookReaderSpread } from '../../../../components/EBookReaderSpread';
 import { Topik53ChartSvg } from '../../../../components/Topik53ChartSvg';
 import { ALL_SYLLABUS_CHAPTERS } from '../../../../mock/syllabusData';
 import { TOPIK_PREP_MINI_WRITING_TASKS } from '../../../../mock/topikPrepData';
+import { TOPIK_CHALLENGE_WRITING5152_TASKS } from '../../../../mock/topikChallengeData';
 import {
   maskEmail,
   generateLicenseToken,
@@ -217,11 +218,15 @@ export default function SmartStudyViewerPage() {
         }
       : authoringBlocks.find((b) => b.seriesId === seriesId) || authoringBlocks[0]);
 
-  // Chapter Verification Questions Filtering (Prep 1-12 + Writing 53 Special 1-4)
+  // Chapter Verification Questions Filtering (Prep 1-12 + Challenge 1-12 + Writing 53 Special 1-4)
   const readingQuestions = itemBank.filter((item) => {
     if (chapterId.startsWith('ch_prep_')) {
       const numSuffix = chapterId.replace('ch_prep_', '');
       return item.itemId.startsWith(`item_prep_${numSuffix}_read_`);
+    }
+    if (chapterId.startsWith('ch_chal_')) {
+      const numSuffix = chapterId.replace('ch_chal_', '');
+      return item.itemId.startsWith(`item_chal_${numSuffix}_read_`);
     }
     if (chapterId.startsWith('ch_w53_')) {
       const numSuffix = chapterId.replace('ch_w53_', '');
@@ -234,6 +239,10 @@ export default function SmartStudyViewerPage() {
     if (chapterId.startsWith('ch_prep_')) {
       const numSuffix = chapterId.replace('ch_prep_', '');
       return item.itemId.startsWith(`item_prep_${numSuffix}_listen_`);
+    }
+    if (chapterId.startsWith('ch_chal_')) {
+      const numSuffix = chapterId.replace('ch_chal_', '');
+      return item.itemId.startsWith(`item_chal_${numSuffix}_listen_`);
     }
     return false;
   });
@@ -258,9 +267,12 @@ export default function SmartStudyViewerPage() {
   const [dictationResultChecked, setDictationResultChecked] = useState<boolean>(false);
   const [showDictationHint, setShowDictationHint] = useState<boolean>(false);
 
-  // Tab 3: Writing prompt state (Default to topik_53 when on Writing 53 special course)
+  // Tab 3: Writing prompt state (Default to topik_53 when on Writing 53 special course or Challenge 3-4급)
   const [taskMode, setTaskMode] = useState<'topik_54' | 'topik_53'>(
-    seriesId === 'hanup_topik_writing53' || chapterId.startsWith('ch_w53_')
+    seriesId === 'hanup_topik_writing53' ||
+      chapterId.startsWith('ch_w53_') ||
+      seriesId === 'hanup_topik_challenge' ||
+      chapterId.startsWith('ch_chal_')
       ? 'topik_53'
       : 'topik_54'
   );
@@ -307,7 +319,7 @@ export default function SmartStudyViewerPage() {
       ? '급한 일이 생겨서요'
       : chapterId === 'ch_prep_02'
       ? '길이가 좀 짧아서요'
-      : chapterId.startsWith('ch_prep_')
+      : chapterId.startsWith('ch_prep_') || chapterId.startsWith('ch_chal_')
       ? currentBlock.writingRubric?.modelAnswer || currentBlock.title
       : '현대 사회에서 인공지능 기술은 산업 전반에서 생산성을 비약적으로 향상시키고 있다.';
   const [soriTargetSentence, setSoriTargetSentence] = useState<string>(defaultSoriSentence);
@@ -532,8 +544,8 @@ export default function SmartStudyViewerPage() {
           ? '수진 씨, 미안해요! 오늘 4시에 만나기로 했는데 학교 앞에서 버스를 잘못 탔어요. 지금 반대 방향으로 가는 버스를 타서 다시 돌아가고 있어요. 30분 정도 늦을 것 같아요. 4시 30분까지 약속 장소인 서울역 앞 커피숍으로 갈게요! 급한 일이 생겨서요.'
           : chapterId === 'ch_prep_02'
           ? '손님, 어제 여기서 산 바지인데요. 집에서 다시 입어 보니까 길이가 좀 짧아서요. 혹시 한 치수 큰 사이즈로 교환할 수 있을까요? 영수증 여기 있어요.'
-          : chapterId.startsWith('ch_prep_')
-          ? currentBlock.koContent.replace(/\[.*?\]/g, '').slice(0, 320)
+          : chapterId.startsWith('ch_prep_') || chapterId.startsWith('ch_chal_')
+          ? currentBlock.koContent.replace(/\[.*?\]/g, '').slice(0, 340)
           : '현대 사회에서 인공지능 기술은 비약적으로 발전하고 있습니다. 그러나 알고리즘의 편향성과 일자리 감소라는 윤리적 문제를 해결하는 것이 선결 과제입니다.';
       const utterance = new SpeechSynthesisUtterance(speechText);
       utterance.lang = 'ko-KR';
@@ -1182,7 +1194,7 @@ export default function SmartStudyViewerPage() {
                     ? 'TOPIK I 준비편 제1회 일과·약속 듣기 & 연음 클리닉'
                     : chapterId === 'ch_prep_02'
                     ? 'TOPIK I 준비편 제2회 쇼핑·건강 듣기 & 겹받침 연음 클리닉'
-                    : chapterId.startsWith('ch_prep_')
+                    : chapterId.startsWith('ch_prep_') || chapterId.startsWith('ch_chal_')
                     ? `${currentBlock.chapterTitle} — 듣기 & 핵심 표현 받아쓰기`
                     : 'TOPIK 54번 핵심 구문 듣기 및 연음 클리닉'}
                 </h3>
@@ -1230,7 +1242,7 @@ export default function SmartStudyViewerPage() {
                       ? '급한 일이 생겨서요'
                       : chapterId === 'ch_prep_02'
                       ? '길이가 좀 짧아서요'
-                      : chapterId.startsWith('ch_prep_')
+                      : chapterId.startsWith('ch_prep_') || chapterId.startsWith('ch_chal_')
                       ? currentBlock.writingRubric?.modelAnswer || currentBlock.title
                       : '현대 사회에서 인공지능 기술은 산업 전반에서 생산성을 비약적으로 향상시키고 있다.'
                   )
@@ -1277,13 +1289,13 @@ export default function SmartStudyViewerPage() {
                 {chapterId === 'ch_prep_02' && (
                   <span>💡 <strong>초성 힌트:</strong> [빈칸 1: ㅉㅇㅅㅇ (짧아서요)], [빈칸 2: ㄱㅎㅎ (교환할)], [빈칸 3: ㅇㅅㅈ (영수증)]</span>
                 )}
-                {chapterId.startsWith('ch_prep_') && chapterId !== 'ch_prep_01' && chapterId !== 'ch_prep_02' && (
+                {(chapterId.startsWith('ch_prep_') || chapterId.startsWith('ch_chal_')) && chapterId !== 'ch_prep_01' && chapterId !== 'ch_prep_02' && (
                   <span>
                     💡 <strong>핵심 받아쓰기 힌트:</strong>{' '}
                     {(currentBlock.audioConfig?.dictationBlanks || []).map((b, i) => `[빈칸 ${i + 1}: ${b}]`).join(', ')}
                   </span>
                 )}
-                {!chapterId.startsWith('ch_prep_') && (
+                {!chapterId.startsWith('ch_prep_') && !chapterId.startsWith('ch_chal_') && (
                   <span>💡 <strong>초성 힌트:</strong> [빈칸 1: ㅂㅇㅈ], [빈칸 2: ㅍㅎㅅ], [빈칸 3: ㅅㄱㄱㅈ]</span>
                 )}
               </div>
@@ -1346,7 +1358,7 @@ export default function SmartStudyViewerPage() {
                   />
                   {' '}을 챙겨 오셨나요?"
                 </div>
-              ) : chapterId.startsWith('ch_prep_') ? (
+              ) : chapterId.startsWith('ch_prep_') || chapterId.startsWith('ch_chal_') ? (
                 <div className="space-y-3">
                   <p className="text-xs font-bold text-slate-500">
                     상단 [원어민 낭독]을 듣고 본 단원의 핵심 표현 {(currentBlock.audioConfig?.dictationBlanks || []).length}개를 순서대로 받아 적으세요.
@@ -1403,7 +1415,7 @@ export default function SmartStudyViewerPage() {
                   ? '정답 예시: 급한 일이 생겨서, 제시간에, 마중'
                   : chapterId === 'ch_prep_02'
                   ? '정답 예시: 짧아서요, 교환할, 영수증'
-                  : chapterId.startsWith('ch_prep_')
+                  : chapterId.startsWith('ch_prep_') || chapterId.startsWith('ch_chal_')
                   ? `정답 예시: ${(currentBlock.audioConfig?.dictationBlanks || []).join(', ')}`
                   : '정답 예시: 비약적, 편향성, 선결 과제'}
               </span>
@@ -1436,7 +1448,7 @@ export default function SmartStudyViewerPage() {
                     • <strong>[교환할]</strong>: 물건을 다른 것으로 바꿀 때 쓰는 표준 표현<br/>
                     • <strong>[영수증]</strong>: 실제 발음 [영수쯩] (사잇소리/된소리 현상)
                   </p>
-                ) : chapterId.startsWith('ch_prep_') ? (
+                ) : chapterId.startsWith('ch_prep_') || chapterId.startsWith('ch_chal_') ? (
                   <div className="text-emerald-800 space-y-1">
                     <p>
                       • <strong>핵심 받아쓰기 정답:</strong> {(currentBlock.audioConfig?.dictationBlanks || []).join(' / ')}
@@ -1462,7 +1474,7 @@ export default function SmartStudyViewerPage() {
                           ? '급한 일이 생겨서요'
                           : chapterId === 'ch_prep_02'
                           ? '길이가 좀 짧아서요'
-                          : chapterId.startsWith('ch_prep_')
+                          : chapterId.startsWith('ch_prep_') || chapterId.startsWith('ch_chal_')
                           ? currentBlock.writingRubric?.modelAnswer || currentBlock.title
                           : '데이터 편향성을 해결하는 것이 건전한 상생의 선결 과제라 할 수 있다.'
                       )
@@ -1743,6 +1755,98 @@ export default function SmartStudyViewerPage() {
                       <span>1분 설문조사 참여하고 20% 할인쿠폰 받기 (HANUP20WTP)</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Interactive 51·52·53 Blank Writing Drill for TOPIK Challenge (3~4급 12강 전체) */}
+          {(seriesId === 'hanup_topik_challenge' || chapterId.startsWith('ch_chal_')) && (() => {
+            const activeChalTask =
+              TOPIK_CHALLENGE_WRITING5152_TASKS[chapterId] || TOPIK_CHALLENGE_WRITING5152_TASKS.ch_chal_01;
+
+            return (
+              <div className="p-6 rounded-3xl bg-gradient-to-br from-blue-50 via-indigo-50/70 to-white border-2 border-blue-300 shadow-md space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-blue-200 pb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-xl bg-blue-600 text-white font-black text-xs shadow-xs">
+                      {activeChalTask.badge}
+                    </span>
+                    <h3 className="font-black text-slate-900 text-base">
+                      {activeChalTask.title}
+                    </h3>
+                  </div>
+                  <span className="text-xs text-blue-800 font-bold bg-blue-100/90 px-2.5 py-1 rounded-lg">
+                    {activeChalTask.styleTag}
+                  </span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white border border-blue-200 text-sm sm:text-base leading-relaxed text-slate-900 space-y-2">
+                  <div className="text-xs font-bold text-slate-500">
+                    {activeChalTask.situation}
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl font-medium border border-slate-200">
+                    {activeChalTask.sentenceBefore}{' '}
+                    <span className="font-bold text-blue-700 underline decoration-blue-500 decoration-2 px-2">
+                      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                    </span>{' '}
+                    {activeChalTask.sentenceAfter}
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-center gap-3">
+                  <input
+                    type="text"
+                    placeholder={activeChalTask.placeholder}
+                    value={miniWritingInput}
+                    onChange={(e) => {
+                      setMiniWritingInput(e.target.value);
+                      setMiniWritingChecked(false);
+                    }}
+                    className="flex-1 w-full px-4 py-3 rounded-2xl border-2 border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-900"
+                  />
+                  <button
+                    onClick={() => {
+                      const trimmed = miniWritingInput.trim().replace(/[?.!]/g, '');
+                      setMiniWritingChecked(true);
+                      const isOk = activeChalTask.acceptedKeywords.some((kw) => {
+                        const cleanKw = kw.replace(/[?.!]/g, '');
+                        return trimmed === cleanKw || trimmed.includes(cleanKw);
+                      });
+                      setMiniWritingFeedback({
+                        isCorrect: isOk,
+                        text: isOk ? activeChalTask.correctFeedback : activeChalTask.hintFeedback,
+                      });
+                      if (isOk) {
+                        markChapterCompleted(seriesId, chapterId);
+                      }
+                    }}
+                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs shadow-md transition-all hover:scale-105 whitespace-nowrap"
+                  >
+                    51·52·53번 즉시 채점
+                  </button>
+                </div>
+
+                {miniWritingChecked && miniWritingFeedback && (
+                  <div
+                    className={`p-4 rounded-2xl text-xs sm:text-sm font-sans space-y-1 ${
+                      miniWritingFeedback.isCorrect
+                        ? 'bg-emerald-100 text-emerald-950 border border-emerald-300'
+                        : 'bg-rose-100 text-rose-950 border border-rose-300'
+                    }`}
+                  >
+                    <div className="font-black flex items-center gap-1.5">
+                      {miniWritingFeedback.isCorrect ? (
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                      ) : (
+                        <AlertCircle className="w-5 h-5 text-rose-600" />
+                      )}
+                      <span>
+                        {miniWritingFeedback.isCorrect ? '정답! TOPIK II 4급 만점 문형입니다.' : '다시 한번 도전해 보세요!'}
+                      </span>
+                    </div>
+                    <p className="leading-relaxed">{miniWritingFeedback.text}</p>
                   </div>
                 )}
               </div>

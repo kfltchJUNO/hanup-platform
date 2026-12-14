@@ -13,6 +13,8 @@ import {
 } from '../types/hanup';
 import { TOPIK_PREP_BLOCKS_4_TO_12 } from './topikPrepData';
 import { TOPIK_PREP_ITEMS_3_TO_12 } from './topikPrepItems';
+import { TOPIK_CHALLENGE_BLOCKS } from './topikChallengeData';
+import { TOPIK_CHALLENGE_ITEMS } from './topikChallengeItems';
 
 // ==========================================
 // 1. Series Master Definitions (A: TOPIK 4종, B: 생활한국어 4단계)
@@ -47,8 +49,8 @@ export const MOCK_SERIES: HanUpSeries[] = [
     stageName: '도전편 (3~4급)',
     titleKo: '한업 TOPIK 도전편 (3~4급)',
     titleZh: '韩升 TOPIK 挑战篇 (3~4级)',
-    descriptionKo: '빈출 유형·빠른 풀이 팁·고빈도 어휘 반복 훈련 코스',
-    descriptionZh: '常考题型·秒杀解题技巧·高频中级词汇高强度复盘',
+    descriptionKo: 'TOPIK II (3~4급) 전 유형 공략 · 51·52·53번 쓰기 공식 & 12강 실전 36문항 완비',
+    descriptionZh: '系统覆盖 TOPIK II 中级全题型与 51·52·53 题写作公式，4周12课冲刺 4 级',
     targetLevelText: '3~4급',
     durationWeeks: 4,
     schedulePace: '주3회 회당 60분',
@@ -919,6 +921,9 @@ export const MOCK_AUTHORING_BLOCKS: AuthoringBlock[] = [
   },
   // [2순위 완성] TOPIK I 준비편 제4회 ~ 제12회 출판급 원고 9개 (총 12강 완비)
   ...TOPIK_PREP_BLOCKS_4_TO_12,
+
+  // [3순위 완성] TOPIK II 도전편 (3~4급) 제01강 ~ 제12강 출판급 원고 12개 완비
+  ...TOPIK_CHALLENGE_BLOCKS,
 
   // =========================================================================
   // [1순위 완성] 쓰기 53번 공식집 특강 4강 (ch_w53_01 ~ ch_w53_04) + SVG 도표 연동
@@ -2019,6 +2024,11 @@ export const MOCK_ITEM_BANK: ItemBankQuestion[] = [
   // [2순위 완성] TOPIK I 준비편 제3회 ~ 제12회 확인 문항 40선 (총 48문항 완비)
   // =========================================================================
   ...TOPIK_PREP_ITEMS_3_TO_12,
+
+  // =========================================================================
+  // [3순위 완성] TOPIK II 도전편 (3~4급) 제01강 ~ 제12강 확인 문항 36선 완비
+  // =========================================================================
+  ...TOPIK_CHALLENGE_ITEMS,
 ];
 
 // ==========================================
