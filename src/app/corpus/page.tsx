@@ -161,6 +161,23 @@ export default function LearnerCorpusPortalPage() {
     const isIOS = /iPhone|iPad|iPod/i.test(ua);
     setIsIosDevice(isIOS);
 
+    // Auto-select L1 Korean Native vs L2 International Learner from QR query (?mode=native | ?mode=learner)
+    try {
+      const modeParam = new URLSearchParams(window.location.search)
+        .get('mode')
+        ?.toLowerCase();
+      if (modeParam === 'native' || modeParam === 'l1' || modeParam === 'kor') {
+        setSpeakerType('L1_NATIVE');
+        setNationalityCode('KOR');
+        setNativeLanguage('한국어');
+        setResidenceRegion('korea');
+      } else if (modeParam === 'learner' || modeParam === 'l2') {
+        setSpeakerType('L2_LEARNER');
+      }
+    } catch {
+      // ignore invalid search params
+    }
+
     if (inAppRegex.test(ua)) {
       setIsInAppBrowser(true);
       // Android: automatically launch Chrome / Samsung Internet external browser
@@ -593,15 +610,39 @@ export default function LearnerCorpusPortalPage() {
 
         <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-6 sm:p-9 space-y-6">
           <div className="space-y-2 border-b border-slate-100 pb-5">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-black">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-              <span>한국어 글쓰기 AI 즉시 점검 & 전문가 선생님 1:1 첨삭</span>
+            <div
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black ${
+                speakerType === 'L1_NATIVE'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-indigo-50 text-indigo-700'
+              }`}
+            >
+              <Sparkles
+                className={`w-3.5 h-3.5 ${
+                  speakerType === 'L1_NATIVE' ? 'text-emerald-600' : 'text-indigo-600'
+                }`}
+              />
+              <span>
+                {speakerType === 'L1_NATIVE'
+                  ? '한국인 비교군(L1) 참여 · 문체·논리력·가독성 AI 정밀 진단'
+                  : '한국어 글쓰기 AI 즉시 점검 & 전문가 선생님 1:1 첨삭'}
+              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
-              한국어 학습자 글쓰기 & 전문가 첨삭 센터
+              {speakerType === 'L1_NATIVE'
+                ? '한국어 글쓰기 문체·논리력 정밀 진단 센터'
+                : '한국어 학습자 글쓰기 & 전문가 첨삭 센터'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              내 한국어 급수에 맞는 주제로 글을 작성하면 <strong>AI 1차 즉시 피드백</strong>에 이어 <strong>한국어교육 전문가 선생님의 문장별 정밀 첨삭</strong>을 무료로 받아보실 수 있습니다.
+              {speakerType === 'L1_NATIVE' ? (
+                <>
+                  3분 글쓰기로 내 글의 <strong>논리 전개 · 어휘 다양성 · 문체 가독성 · 설득력</strong>을 무료로 정밀 진단받으실 수 있습니다. 작성해 주신 익명 데이터는 한국어 교육 대조 말뭉치 학술 연구에 소중히 활용됩니다.
+                </>
+              ) : (
+                <>
+                  내 한국어 급수에 맞는 주제로 글을 작성하면 <strong>AI 1차 즉시 피드백</strong>에 이어 <strong>한국어교육 전문가 선생님의 문장별 정밀 첨삭</strong>을 무료로 받아보실 수 있습니다.
+                </>
+              )}
             </p>
           </div>
 

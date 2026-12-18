@@ -80,6 +80,7 @@ export default function CorpusAdminWorkstationPage() {
   // Main Admin Tab: 'review' (문장별 오류 검수) vs 'topics' (12대 주제 & AI 주제 설계) vs 'balance' (말뭉치 균형 현황판)
   const [adminTab, setAdminTab] = useState<'review' | 'topics' | 'balance'>('review');
   const [copiedQrLink, setCopiedQrLink] = useState<boolean>(false);
+  const [copiedNativeLink, setCopiedNativeLink] = useState<boolean>(false);
   const [showQrModal, setShowQrModal] = useState<boolean>(false);
 
   // CSV Export Option: Apply PII Masking ON / OFF (Optional, controlled by Admin)
@@ -770,6 +771,105 @@ export default function CorpusAdminWorkstationPage() {
     typeof window !== 'undefined'
       ? `${window.location.origin}/corpus`
       : 'https://hanup-platform.vercel.app/corpus';
+  const learnerPortalUrl = `${portalUrl}?mode=learner`;
+  const nativePortalUrl = `${portalUrl}?mode=native`;
+
+  /**
+   * Download high-resolution print-ready PNG QR card with centered "유학생" or "한국인" badge
+   * Uses QR ECC Level H (30% error recovery) so center badge scans reliably on all phones!
+   */
+  const handleDownloadLabeledQrPng = (
+    targetUrl: string,
+    centerLabel: '유학생' | '한국인',
+    accentHex: string,
+    titleLine: string,
+    subtitleLine: string
+  ) => {
+    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=420x420&ecc=H&margin=12&data=${encodeURIComponent(
+      targetUrl
+    )}`;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const W = 600;
+      const H = 740;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Card background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      // Top colored header strip
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(0, 0, W, 118);
+
+      // Header text
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '900 28px "Pretendard", "Malgun Gothic", sans-serif';
+      ctx.fillText(titleLine, W / 2, 54);
+      ctx.font = '600 16px "Pretendard", "Malgun Gothic", sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fillText(subtitleLine, W / 2, 88);
+
+      // Draw ECC-H QR code centered
+      const qrSize = 420;
+      const qrX = (W - qrSize) / 2;
+      const qrY = 152;
+      ctx.drawImage(img, qrX, qrY, qrSize, qrSize);
+
+      // Draw crisp centered pill badge (covers ~18% width, well inside 30% ECC-H recovery tolerance)
+      const badgeW = 104;
+      const badgeH = 44;
+      const badgeX = W / 2 - badgeW / 2;
+      const badgeY = qrY + qrSize / 2 - badgeH / 2;
+
+      // Outer white quiet ring
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(badgeX - 6, badgeY - 6, badgeW + 12, badgeH + 12, 14);
+      ctx.fill();
+
+      // Colored pill background
+      ctx.fillStyle = accentHex;
+      ctx.beginPath();
+      ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 10);
+      ctx.fill();
+
+      // Center label text ("유학생" or "한국인")
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 22px "Pretendard", "Malgun Gothic", sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(centerLabel, W / 2, badgeY + badgeH / 2 + 1);
+
+      // Footer URL & scan note
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 18px "Pretendard", "Malgun Gothic", sans-serif';
+      ctx.fillText('📱 카메라로 스캔하여 바로 글쓰기 참여', W / 2, 622);
+
+      ctx.fillStyle = accentHex;
+      ctx.font = '600 15px monospace';
+      ctx.fillText(targetUrl, W / 2, 660);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 13px "Pretendard", "Malgun Gothic", sans-serif';
+      ctx.fillText('한업(HanUp) 한국어 대조 말뭉치 학술 연구 포털 · 익명 보장', W / 2, 702);
+
+      const link = document.createElement('a');
+      link.download = `hanup_corpus_QR_${centerLabel}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    };
+    img.onerror = () => {
+      window.open(qrSrc, '_blank');
+    };
+    img.src = qrSrc;
+  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -803,42 +903,55 @@ export default function CorpusAdminWorkstationPage() {
             <button
               type="button"
               onClick={() => setShowQrModal((prev) => !prev)}
-              className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <QrCode className="w-4 h-4 text-amber-300" />
-              <span>학생 배포용 QR 코드 보기</span>
+              <QrCode className="w-4 h-4" />
+              <span>배포용 QR 코드 (유학생 / 한국인)</span>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                navigator.clipboard?.writeText(portalUrl);
+                navigator.clipboard?.writeText(learnerPortalUrl);
                 setCopiedQrLink(true);
                 setTimeout(() => setCopiedQrLink(false), 2000);
               }}
-              className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               {copiedQrLink ? (
                 <>
                   <Check className="w-4 h-4 text-emerald-400" />
-                  <span>/corpus 링크 복사됨!</span>
+                  <span>유학생 링크 복사됨!</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-4 h-4 text-indigo-300" />
-                  <span>학생 참여 링크 복사 (/corpus)</span>
+                  <span>🌏 유학생 링크 복사</span>
                 </>
               )}
             </button>
 
-            <Link
-              href="/corpus"
-              target="_blank"
-              className="px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs inline-flex items-center gap-1.5"
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(nativePortalUrl);
+                setCopiedNativeLink(true);
+                setTimeout(() => setCopiedNativeLink(false), 2000);
+              }}
+              className="px-3.5 py-2.5 rounded-2xl bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <span>학생용 작문 포털 열기</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
+              {copiedNativeLink ? (
+                <>
+                  <Check className="w-4 h-4 text-amber-300" />
+                  <span>한국인 링크 복사됨!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4 text-emerald-200" />
+                  <span>🇰🇷 한국인 링크 복사</span>
+                </>
+              )}
+            </button>
 
             <button
               type="button"
@@ -854,36 +967,138 @@ export default function CorpusAdminWorkstationPage() {
           </div>
         </div>
 
-        {/* QR Code Expandable Box */}
+        {/* Dual QR Code Expandable Box (ECC Level H + Centered "유학생" / "한국인" Badge) */}
         {showQrModal && (
-          <div className="p-5 rounded-2xl bg-white text-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
-                  portalUrl
-                )}`}
-                alt="Corpus QR Code"
-                className="w-28 h-28 rounded-xl border border-slate-200 p-1.5 bg-white shrink-0"
-              />
-              <div className="space-y-1 text-xs">
+          <div className="p-5 sm:p-6 rounded-2xl bg-white text-slate-900 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
                 <div className="font-black text-base text-slate-900">
-                  한국어 학습자 작문 말뭉치 수집용 QR 코드
+                  배포용 고인식 QR 코드 2종 (ECC Level H 30% 복원 적용)
                 </div>
-                <p className="text-slate-600">
-                  학생이 스마트폰 카메라나 위챗·카카오톡으로 스캔하면 자동으로 외부 브라우저(크롬/삼성 인터넷/Safari)로 연결되어 작문을 시작합니다.
+                <p className="text-xs text-slate-500">
+                  중앙에 <strong>[유학생]</strong> / <strong>[한국인]</strong> 표기가 들어가도 아이폰·갤럭시·위챗·카톡 카메라에서 즉시 인식되도록 오류 복원 최고 등급(H)으로 생성됩니다.
                 </p>
-                <div className="font-mono font-bold text-indigo-600">
-                  {portalUrl}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQrModal(false)}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs shrink-0 cursor-pointer"
+              >
+                QR 닫기
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* 1. 유학생용 QR 카드 */}
+              <div className="p-4 rounded-2xl bg-indigo-50/60 border-2 border-indigo-200 flex flex-col sm:flex-row items-center gap-4">
+                <div className="relative w-36 h-36 rounded-2xl border-2 border-indigo-300 p-1.5 bg-white shrink-0 shadow-xs">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=280x280&ecc=H&margin=8&data=${encodeURIComponent(
+                      learnerPortalUrl
+                    )}`}
+                    alt="유학생용 코퍼스 QR 코드"
+                    className="w-full h-full object-contain"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-black text-[11px] ring-2 ring-white shadow-sm tracking-tight">
+                      유학생
+                    </span>
+                  </div>
+                </div>
+                <div className="space-y-2 text-xs flex-1 min-w-0">
+                  <div className="font-black text-sm text-indigo-950">
+                    🌏 유학생(외국인 학습자 · L2) 전용 QR
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">
+                    스캔 시 <strong>한국어 학습자(L2)</strong> 탭이 자동 선택되며, 급수별 맞춤 주제와 무료 AI + 전문가 1:1 첨삭 화면으로 연결됩니다.
+                  </p>
+                  <div className="font-mono text-[11px] font-bold text-indigo-700 truncate">
+                    {learnerPortalUrl}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleDownloadLabeledQrPng(
+                          learnerPortalUrl,
+                          '유학생',
+                          '#4f46e5',
+                          '🌏 한국어 글쓰기 무료 AI·전문가 첨삭',
+                          '외국인 유학생 · 한국어 학습자(L2) 전용 참여 QR'
+                        )
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>유학생 QR 이미지 저장 (PNG)</span>
+                    </button>
+                    <Link
+                      href="/corpus?mode=learner"
+                      target="_blank"
+                      className="px-3 py-1.5 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 font-black text-[11px] inline-flex items-center gap-1"
+                    >
+                      <span>열기</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. 한국인용 QR 카드 */}
+              <div className="p-4 rounded-2xl bg-emerald-50/60 border-2 border-emerald-200 flex flex-col sm:flex-row items-center gap-4">
+                <div className="relative w-36 h-36 rounded-2xl border-2 border-emerald-300 p-1.5 bg-white shrink-0 shadow-xs">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=280x280&ecc=H&margin=8&data=${encodeURIComponent(
+                      nativePortalUrl
+                    )}`}
+                    alt="한국인용 코퍼스 QR 코드"
+                    className="w-full h-full object-contain"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-black text-[11px] ring-2 ring-white shadow-sm tracking-tight">
+                      한국인
+                    </span>
+                  </div>
+                </div>
+                <div className="space-y-2 text-xs flex-1 min-w-0">
+                  <div className="font-black text-sm text-emerald-950">
+                    🇰🇷 한국인(모어 화자 비교군 · L1) 전용 QR
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">
+                    스캔 시 <strong>한국어 모어 화자(L1)</strong> 탭이 자동 선택되며, 중·고급 주제 우선 배정 및 문체·논리력 정밀 진단 리포트로 연결됩니다.
+                  </p>
+                  <div className="font-mono text-[11px] font-bold text-emerald-700 truncate">
+                    {nativePortalUrl}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleDownloadLabeledQrPng(
+                          nativePortalUrl,
+                          '한국인',
+                          '#059669',
+                          '🇰🇷 3분 글쓰기 문체·논리력 정밀 진단',
+                          '한국어 모어 화자(L1 비교군) 학술 연구 참여 QR'
+                        )
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>한국인 QR 이미지 저장 (PNG)</span>
+                    </button>
+                    <Link
+                      href="/corpus?mode=native"
+                      target="_blank"
+                      className="px-3 py-1.5 rounded-xl bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-700 font-black text-[11px] inline-flex items-center gap-1"
+                    >
+                      <span>열기</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowQrModal(false)}
-              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs shrink-0 cursor-pointer"
-            >
-              QR 닫기
-            </button>
           </div>
         )}
 
