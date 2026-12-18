@@ -15,6 +15,8 @@ import { TOPIK_PREP_BLOCKS_4_TO_12 } from './topikPrepData';
 import { TOPIK_PREP_ITEMS_3_TO_12 } from './topikPrepItems';
 import { TOPIK_CHALLENGE_BLOCKS } from './topikChallengeData';
 import { TOPIK_CHALLENGE_ITEMS } from './topikChallengeItems';
+import { TOPIK_MASTER_BLOCKS } from './topikMasterData';
+import { TOPIK_MASTER_ITEMS } from './topikMasterItems';
 
 // ==========================================
 // 1. Series Master Definitions (A: TOPIK 4종, B: 생활한국어 4단계)
@@ -924,6 +926,9 @@ export const MOCK_AUTHORING_BLOCKS: AuthoringBlock[] = [
 
   // [3순위 완성] TOPIK II 도전편 (3~4급) 제01강 ~ 제12강 출판급 원고 12개 완비
   ...TOPIK_CHALLENGE_BLOCKS,
+
+  // [4순위 완성] TOPIK II 완성편 (5~6급) 제01강 ~ 제12강 출판급 원고 12개 완비
+  ...TOPIK_MASTER_BLOCKS,
 
   // =========================================================================
   // [1순위 완성] 쓰기 53번 공식집 특강 4강 (ch_w53_01 ~ ch_w53_04) + SVG 도표 연동
@@ -2029,6 +2034,11 @@ export const MOCK_ITEM_BANK: ItemBankQuestion[] = [
   // [3순위 완성] TOPIK II 도전편 (3~4급) 제01강 ~ 제12강 확인 문항 36선 완비
   // =========================================================================
   ...TOPIK_CHALLENGE_ITEMS,
+
+  // =========================================================================
+  // [4순위 완성] TOPIK II 완성편 (5~6급) 제01강 ~ 제12강 고난도 확인 문항 36선 완비
+  // =========================================================================
+  ...TOPIK_MASTER_ITEMS,
 ];
 
 // ==========================================
