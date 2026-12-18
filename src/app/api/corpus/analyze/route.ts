@@ -38,7 +38,8 @@ function getGeminiKeys(): string[] {
 function buildRuleBasedFallback(
   rawText: string,
   topicTitle: string,
-  topikLevel: number
+  topikLevel: number,
+  speakerType: 'L2_LEARNER' | 'L1_NATIVE' = 'L2_LEARNER'
 ): {
   ai_model_used: string;
   ai_rubric_scores: AnalyticRubricScores;
@@ -46,18 +47,25 @@ function buildRuleBasedFallback(
   ai_overall_feedback: string;
 } {
   const sentences = splitKoreanSentences(rawText);
+  const isL1 = speakerType === 'L1_NATIVE';
   const aiSentences: SentenceAnnotationItem[] = sentences.map((s, idx) => ({
     sentence_index: idx + 1,
     original_sentence: s,
     minimal_corrected_sentence: s,
     natural_upgraded_sentence: s,
     error_tags: [],
-    explanation_ko:
-      '문맥에 맞게 작성된 문장입니다. 한국어교육 전문가 선생님이 세부 조사와 어미를 2차 검수할 예정입니다.',
+    explanation_ko: isL1
+      ? '문장 흐름과 표기가 안정적입니다. 세부 문체와 논리 전개에 대한 연구진 피드백이 추가로 업데이트될 예정입니다.'
+      : '문맥에 맞게 작성된 문장입니다. 한국어교육 전문가 선생님이 세부 조사와 어미를 2차 검수할 예정입니다.',
   }));
 
-  const lenRatio = Math.min(1, rawText.trim().length / (topikLevel <= 2 ? 200 : topikLevel <= 4 ? 350 : 550));
-  const baseScore = Math.max(17, Math.min(24, Math.round(18 + lenRatio * 6)));
+  const lenRatio = Math.min(
+    1,
+    rawText.trim().length / (isL1 ? 450 : topikLevel <= 2 ? 200 : topikLevel <= 4 ? 350 : 550)
+  );
+  const baseScore = isL1
+    ? Math.max(20, Math.min(24, Math.round(21 + lenRatio * 3)))
+    : Math.max(17, Math.min(24, Math.round(18 + lenRatio * 6)));
 
   const scores: AnalyticRubricScores = {
     content_score: baseScore,
@@ -71,7 +79,9 @@ function buildRuleBasedFallback(
     ai_model_used: 'rule_fallback_v1',
     ai_rubric_scores: scores,
     ai_sentences: aiSentences,
-    ai_overall_feedback: `'${topicTitle}' 주제에 맞추어 성실하게 글을 작성해 주셨습니다. 현재 AI 1차 문장 분절이 완료되었으며, 곧 한국어교육 전문가가 문장별 세부 오류와 자연스러운 표현을 직접 검수하여 최종 첨삭 결과를 업데이트해 드립니다.`,
+    ai_overall_feedback: isL1
+      ? `'${topicTitle}' 주제에 대해 자신의 논지를 충실하게 전개해 주셨습니다. 문체·논리력·어휘 다양성·가독성 관점의 1차 문장 분석이 완료되었으며, 한국어 모어 비교 말뭉치 구축에 소중한 자료로 활용됩니다.`
+      : `'${topicTitle}' 주제에 맞추어 성실하게 글을 작성해 주셨습니다. 현재 AI 1차 문장 분절이 완료되었으며, 곧 한국어교육 전문가가 문장별 세부 오류와 자연스러운 표현을 직접 검수하여 최종 첨삭 결과를 업데이트해 드립니다.`,
   };
 }
 
@@ -85,7 +95,11 @@ export async function POST(req: NextRequest) {
       guidingQuestions = [],
       topikLevel = 3,
       nativeLanguage = '외국어',
+      speakerType = 'L2_LEARNER',
     } = body;
+
+    const normalizedSpeakerType: 'L2_LEARNER' | 'L1_NATIVE' =
+      speakerType === 'L1_NATIVE' ? 'L1_NATIVE' : 'L2_LEARNER';
 
     if (!rawText || typeof rawText !== 'string' || rawText.trim().length < 20) {
       return NextResponse.json(
@@ -100,11 +114,50 @@ export async function POST(req: NextRequest) {
     if (keys.length === 0) {
       return NextResponse.json({
         success: true,
-        ...buildRuleBasedFallback(rawText, topicTitle, topikLevel),
+        ...buildRuleBasedFallback(rawText, topicTitle, topikLevel, normalizedSpeakerType),
       });
     }
 
-    const systemPrompt = `당신은 국립국어원 한국어 학습자 말뭉치 구축 연구위원이자 외국어로서의 한국어교육학(KFL) 전문가입니다.
+    const systemPrompt =
+      normalizedSpeakerType === 'L1_NATIVE'
+        ? `당신은 한국어 글쓰기·문체·논술 정밀 진단 전문가이자 국립국어원 말뭉치 연구위원입니다.
+작성자 정보: 한국어 모어 화자(L1 비교군).
+※ 중요: 이 작성자는 외국인 한국어 학습자가 아니라 한국어 모어 화자입니다. 절대 "TOPIK 몇 급 수준"이라거나 외국인 학습자에게 말하는 듯한 기초 문법 말투를 쓰지 마십시오. 대신 「논리 전개 · 어휘 다양성 · 문체 가독성 · 설득력 정밀 진단 리포트」 관점에서 전문적이고 유익한 문장 윤문과 글쓰기 진단을 제공하십시오.
+
+아래 JSON 규격으로만 응답하십시오.
+
+[분석 원칙]:
+1. "minimal_corrected_sentence": 오직 명백한 맞춤법·띄어쓰기 오타(ORT)나 주어-서술어 호응 누락(SYN)만 최소한으로 교정하십시오. 오류가 없으면 원문 그대로 유지하십시오.
+2. "natural_upgraded_sentence": 모어 화자의 문장을 한층 더 명료하고 설득력 있는 학술·칼럼 수준 문체로 다듬은 윤문 제안(어휘 다양성, 간결한 문장 호흡, 가독성 개선)을 제시하십시오.
+3. "error_tags": 명백한 표기·문법·호응 결함이 있는 경우에만 다음 코드 중 선택(없으면 빈 배열 []):
+   "ORT" (철자·띄어쓰기), "PRT" (조사), "END" (어미·시제·문체 통일), "LEX" (어휘·연어), "SYN" (통사·호응), "HON" (높임법), "DSC" (담화·접속 논리), "L1" (번역투 표현)
+4. 4대 영역 정밀 진단 점수 (각 0~25점 정수):
+   - content_score (논리 전개 및 설득력·근거 충실도, 0~25)
+   - organization_score (담화 구조·문단 응집성·가독성, 0~25)
+   - vocab_score (어휘 다양성·표현의 정밀성, 0~25)
+   - grammar_score (문체 통일성·맞춤법·띄어쓰기 완성도, 0~25)
+
+[출력 JSON 스키마]:
+{
+  "rubric_scores": {
+    "content_score": 23,
+    "organization_score": 22,
+    "vocab_score": 23,
+    "grammar_score": 24
+  },
+  "sentences": [
+    {
+      "sentence_index": 1,
+      "original_sentence": "원문 문장 그대로",
+      "minimal_corrected_sentence": "오탈자/호응 최소 교정문",
+      "natural_upgraded_sentence": "가독성과 설득력을 높인 세련된 윤문 제안",
+      "error_tags": [],
+      "explanation_ko": "문체, 가독성, 논리 흐름 관점의 친절하고 전문적인 1~2문장 코멘트"
+    }
+  ],
+  "overall_feedback": "논리 전개, 어휘 다양성, 문체 가독성, 설득력의 강점과 한 단계 더 세련되게 다듬을 포인트를 담은 3~4문장 정밀 진단 총평"
+}`
+        : `당신은 국립국어원 한국어 학습자 말뭉치 구축 연구위원이자 외국어로서의 한국어교육학(KFL) 전문가입니다.
 학습자 정보: TOPIK ${topikLevel}급 수준, 모국어(L1): ${nativeLanguage}.
 
 주어진 학습자의 작문을 문장 단위로 정밀 분석하여 아래 JSON 규격으로만 응답하십시오.
@@ -251,7 +304,7 @@ ${sentences.map((s, idx) => `S${idx + 1}: ${s}`).join('\n')}`;
 
     return NextResponse.json({
       success: true,
-      ...buildRuleBasedFallback(rawText, topicTitle, topikLevel),
+      ...buildRuleBasedFallback(rawText, topicTitle, topikLevel, normalizedSpeakerType),
     });
   } catch (err: any) {
     return NextResponse.json(

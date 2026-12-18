@@ -30,12 +30,17 @@ import {
   CorpusLearnerProfile,
   CorpusTopic,
   CorpusSubmission,
+  CorpusSpeakerType,
+  CorpusL1EducationLevel,
+  CorpusL1MajorField,
 } from '../../types/corpus';
 import {
   CORPUS_NATIONALITIES,
   CORPUS_LEARNING_CONTEXT_OPTIONS,
   CORPUS_LEARNING_PURPOSE_OPTIONS,
   CORPUS_TOPIK_LEVEL_OPTIONS,
+  CORPUS_L1_EDUCATION_OPTIONS,
+  CORPUS_L1_MAJOR_OPTIONS,
   SENTENCE_ERROR_TAGS,
   ANALYTIC_RUBRIC_DIMENSIONS,
   validateKoreanWritingText,
@@ -70,7 +75,11 @@ export default function LearnerCorpusPortalPage() {
   // 2. Learner Profile State (Anonymous ID is generated & managed silently in backend)
   const [learner, setLearner] = useState<CorpusLearnerProfile | null>(null);
 
-  // 3. First-Time 8-Metadata Onboarding Form States
+  // 3. First-Time Metadata Onboarding Form States (L2 Learner vs L1 Korean Native Reference)
+  const [speakerType, setSpeakerType] = useState<CorpusSpeakerType>('L2_LEARNER');
+  const [isKoreanFirstLanguage, setIsKoreanFirstLanguage] = useState<boolean>(false);
+  const [educationLevel, setEducationLevel] = useState<CorpusL1EducationLevel>('undergraduate');
+  const [majorField, setMajorField] = useState<CorpusL1MajorField>('humanities_social');
   const [ageInput, setAgeInput] = useState<string>('22');
   const [nationalityCode, setNationalityCode] = useState<string>('CHN');
   const [nativeLanguage, setNativeLanguage] = useState<string>('중국어');
@@ -294,11 +303,33 @@ export default function LearnerCorpusPortalPage() {
   // =========================================================================
   // D. Handlers: Nationality Select, Registration, Passcode Lookup, Essay Submit
   // =========================================================================
+  const handleSwitchSpeakerType = (nextType: CorpusSpeakerType) => {
+    setSpeakerType(nextType);
+    if (nextType === 'L1_NATIVE') {
+      setNationalityCode('KOR');
+      setNativeLanguage('한국어');
+      setResidenceRegion('korea');
+    } else {
+      if (nationalityCode === 'KOR') {
+        setNationalityCode('CHN');
+        setNativeLanguage('중국어');
+      }
+      setIsKoreanFirstLanguage(false);
+    }
+  };
+
   const handleSelectNationality = (code: string) => {
     setNationalityCode(code);
     const matched = CORPUS_NATIONALITIES.find((n) => n.code === code);
     if (matched) {
       setNativeLanguage(matched.defaultL1);
+    }
+    if (code === 'KOR') {
+      setSpeakerType('L1_NATIVE');
+      setResidenceRegion('korea');
+    } else {
+      setSpeakerType('L2_LEARNER');
+      setIsKoreanFirstLanguage(false);
     }
   };
 
@@ -309,10 +340,15 @@ export default function LearnerCorpusPortalPage() {
       return;
     }
     if (!irbConsentChecked) return;
+    if (speakerType === 'L1_NATIVE' && !isKoreanFirstLanguage) {
+      setErrorMessage('한국어가 제1언어(모국어)인지 확인 체크를 완료해 주세요.');
+      return;
+    }
 
+    const isL1 = speakerType === 'L1_NATIVE';
     const natObj =
-      CORPUS_NATIONALITIES.find((n) => n.code === nationalityCode) ||
-      CORPUS_NATIONALITIES[0];
+      CORPUS_NATIONALITIES.find((n) => n.code === (isL1 ? 'KOR' : nationalityCode)) ||
+      CORPUS_NATIONALITIES[1];
     const topikObj =
       CORPUS_TOPIK_LEVEL_OPTIONS.find((t) => t.level === topikLevel) ||
       CORPUS_TOPIK_LEVEL_OPTIONS[2];
@@ -323,17 +359,21 @@ export default function LearnerCorpusPortalPage() {
       const profile = await registerCorpusLearnerTransaction({
         authUid: effectiveAuthUid,
         notifyEmail: effectiveAuthEmail || undefined,
+        speakerType,
+        isKoreanFirstLanguage: isL1 ? true : undefined,
+        educationLevel: isL1 ? educationLevel : undefined,
+        majorField: isL1 ? majorField : undefined,
         ageGroupOrBirth: ageInput.trim() || '20대',
-        nationalityCode: natObj.code,
-        nationalityLabel: natObj.label,
-        nativeLanguage: nativeLanguage.trim() || natObj.defaultL1,
-        topikLevel: topikObj.level,
-        topikStatusLabel: topikObj.label,
-        proficiencyBand: topikObj.band,
-        studyDurationMonths: Math.max(1, Number(studyDurationMonths) || 12),
+        nationalityCode: isL1 ? 'KOR' : natObj.code,
+        nationalityLabel: isL1 ? '대한민국 (한국어 모어 화자 · L1)' : natObj.label,
+        nativeLanguage: isL1 ? '한국어' : nativeLanguage.trim() || natObj.defaultL1,
+        topikLevel: isL1 ? 0 : topikObj.level,
+        topikStatusLabel: isL1 ? 'NATIVE' : topikObj.label,
+        proficiencyBand: isL1 ? 'advanced' : topikObj.band,
+        studyDurationMonths: isL1 ? 0 : Math.max(1, Number(studyDurationMonths) || 12),
         residenceRegion,
-        learningContext,
-        learningPurpose,
+        learningContext: isL1 ? 'native_reference' : learningContext,
+        learningPurpose: isL1 ? 'native_reference' : learningPurpose,
       });
 
       if (typeof window !== 'undefined') {
@@ -415,6 +455,7 @@ export default function LearnerCorpusPortalPage() {
           guidingQuestions: currentTopic.guiding_questions,
           topikLevel: learner.topik_level,
           nativeLanguage: learner.native_language,
+          speakerType: learner.speaker_type || 'L2_LEARNER',
         }),
       });
       const analyzeJson = await analyzeRes.json();
@@ -587,13 +628,50 @@ export default function LearnerCorpusPortalPage() {
             </div>
           ) : (
             <form onSubmit={handleRegisterLearner} className="space-y-5 pt-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm sm:text-base font-black text-slate-900">
-                  최초 1회 기초 학습자 정보 입력 (내 수준에 맞는 주제 자동 배정용)
+                  최초 1회 참여자 기초 정보 입력 (맞춤 주제 배정 및 학술 비교군 구분용)
                 </h2>
                 <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
                   ● 로그인 연결됨
                 </span>
+              </div>
+
+              {/* 참여자 유형 선택 (L2 한국어 학습자 vs L1 한국어 모어 화자 비교군) */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <div className="text-xs font-black text-slate-800">
+                  참여자 구분을 먼저 선택해 주세요 <span className="text-rose-600">*</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchSpeakerType('L2_LEARNER')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                      speakerType === 'L2_LEARNER'
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                    }`}
+                  >
+                    <div className="text-xs font-black">🌏 한국어 학습자 (외국인 · L2)</div>
+                    <div className={`text-[11px] mt-0.5 ${speakerType === 'L2_LEARNER' ? 'text-indigo-100' : 'text-slate-500'}`}>
+                      TOPIK 급수별 맞춤 주제 + AI·전문가 1:1 문법·표현 첨삭
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchSpeakerType('L1_NATIVE')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                      speakerType === 'L1_NATIVE'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300'
+                    }`}
+                  >
+                    <div className="text-xs font-black">🇰🇷 한국어 모어 화자 (한국인 비교군 · L1)</div>
+                    <div className={`text-[11px] mt-0.5 ${speakerType === 'L1_NATIVE' ? 'text-emerald-100' : 'text-slate-500'}`}>
+                      중·고급 주제 우선 배정 + 논리·어휘·문체 가독성 정밀 진단
+                    </div>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -630,126 +708,213 @@ export default function LearnerCorpusPortalPage() {
                   </select>
                 </div>
 
-                {/* 3. 모국어(L1) */}
-                <div className="space-y-1.5">
-                  <label className="font-black text-slate-700 block">
-                    3. 모국어 (제1언어) <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={nativeLanguage}
-                    onChange={(e) => setNativeLanguage(e.target.value)}
-                    placeholder="예: 일본어, 중국어, 베트남어, 영어"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
-                  />
-                </div>
-
-                {/* 4. 보유 TOPIK 급수 */}
-                <div className="space-y-1.5">
-                  <label className="font-black text-slate-700 block">
-                    4. 현재 TOPIK 급수 (또는 본인 한국어 수준) <span className="text-rose-600">*</span>
-                  </label>
-                  <select
-                    value={topikLevel}
-                    onChange={(e) => setTopikLevel(Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
-                  >
-                    {CORPUS_TOPIK_LEVEL_OPTIONS.map((opt) => (
-                      <option key={opt.level} value={opt.level}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* 5. 한국어 총 학습 기간 (개월) */}
-                <div className="space-y-1.5">
-                  <label className="font-black text-slate-700 block">
-                    5. 총 한국어 학습 기간 (개월 수) <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={240}
-                    required
-                    value={studyDurationMonths}
-                    onChange={(e) => setStudyDurationMonths(e.target.value)}
-                    placeholder="예: 12 (1년인 경우 12 입력)"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
-                  />
-                </div>
-
-                {/* 6. 현재 거주지 */}
-                <div className="space-y-1.5">
-                  <label className="font-black text-slate-700 block">
-                    6. 현재 거주지 <span className="text-rose-600">*</span>
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { id: 'korea' as const, label: '🇰🇷 한국 거주 중' },
-                      { id: 'abroad' as const, label: '🌏 해외 거주 중' },
-                    ].map((reg) => (
-                      <button
-                        key={reg.id}
-                        type="button"
-                        onClick={() => setResidenceRegion(reg.id)}
-                        className={`py-2.5 px-3 rounded-xl font-black border cursor-pointer ${
-                          residenceRegion === reg.id
-                            ? 'bg-indigo-600 text-white border-indigo-600'
-                            : 'bg-white text-slate-700 border-slate-300'
-                        }`}
+                {speakerType === 'L1_NATIVE' ? (
+                  <>
+                    {/* L1 통제 변인 3: 최종 학력 / 재학 구분 */}
+                    <div className="space-y-1.5">
+                      <label className="font-black text-slate-700 block">
+                        3. 최종 학력 / 재학 구분 (비교군 통제) <span className="text-rose-600">*</span>
+                      </label>
+                      <select
+                        value={educationLevel}
+                        onChange={(e) =>
+                          setEducationLevel(e.target.value as CorpusL1EducationLevel)
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
                       >
-                        {reg.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                        {CORPUS_L1_EDUCATION_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                {/* 7. 학습 맥락 (소속) */}
-                <div className="space-y-1.5">
-                  <label className="font-black text-slate-700 block">
-                    7. 현재 한국어 학습 기관/맥락 <span className="text-rose-600">*</span>
-                  </label>
-                  <select
-                    value={learningContext}
-                    onChange={(e) =>
-                      setLearningContext(
-                        e.target.value as CorpusLearnerProfile['learning_context']
-                      )
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
-                  >
-                    {CORPUS_LEARNING_CONTEXT_OPTIONS.map((ctx) => (
-                      <option key={ctx.id} value={ctx.id}>
-                        {ctx.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    {/* L1 통제 변인 4: 전공 계열 */}
+                    <div className="space-y-1.5">
+                      <label className="font-black text-slate-700 block">
+                        4. 전공 계열 (비교군 통제) <span className="text-rose-600">*</span>
+                      </label>
+                      <select
+                        value={majorField}
+                        onChange={(e) =>
+                          setMajorField(e.target.value as CorpusL1MajorField)
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                      >
+                        {CORPUS_L1_MAJOR_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                {/* 8. 주된 학습 목적 */}
-                <div className="space-y-1.5">
-                  <label className="font-black text-slate-700 block">
-                    8. 주된 한국어 학습 목적 <span className="text-rose-600">*</span>
-                  </label>
-                  <select
-                    value={learningPurpose}
-                    onChange={(e) =>
-                      setLearningPurpose(
-                        e.target.value as CorpusLearnerProfile['learning_purpose']
-                      )
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
-                  >
-                    {CORPUS_LEARNING_PURPOSE_OPTIONS.map((purp) => (
-                      <option key={purp.id} value={purp.id}>
-                        {purp.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    {/* L1 통제 변인 5: 현재 거주지 */}
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <label className="font-black text-slate-700 block">
+                        5. 현재 거주지 <span className="text-rose-600">*</span>
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { id: 'korea' as const, label: '🇰🇷 한국 거주 중' },
+                          { id: 'abroad' as const, label: '🌏 해외 거주 중' },
+                        ].map((reg) => (
+                          <button
+                            key={reg.id}
+                            type="button"
+                            onClick={() => setResidenceRegion(reg.id)}
+                            className={`py-2.5 px-3 rounded-xl font-black border cursor-pointer ${
+                              residenceRegion === reg.id
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-white text-slate-700 border-slate-300'
+                            }`}
+                          >
+                            {reg.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* 3. 모국어(L1) */}
+                    <div className="space-y-1.5">
+                      <label className="font-black text-slate-700 block">
+                        3. 모국어 (제1언어) <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={nativeLanguage}
+                        onChange={(e) => setNativeLanguage(e.target.value)}
+                        placeholder="예: 일본어, 중국어, 베트남어, 영어"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                      />
+                    </div>
+
+                    {/* 4. 보유 TOPIK 급수 */}
+                    <div className="space-y-1.5">
+                      <label className="font-black text-slate-700 block">
+                        4. 현재 TOPIK 급수 (또는 본인 한국어 수준) <span className="text-rose-600">*</span>
+                      </label>
+                      <select
+                        value={topikLevel}
+                        onChange={(e) => setTopikLevel(Number(e.target.value))}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                      >
+                        {CORPUS_TOPIK_LEVEL_OPTIONS.map((opt) => (
+                          <option key={opt.level} value={opt.level}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* 5. 한국어 총 학습 기간 (개월) */}
+                    <div className="space-y-1.5">
+                      <label className="font-black text-slate-700 block">
+                        5. 총 한국어 학습 기간 (개월 수) <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={240}
+                        required
+                        value={studyDurationMonths}
+                        onChange={(e) => setStudyDurationMonths(e.target.value)}
+                        placeholder="예: 12 (1년인 경우 12 입력)"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                      />
+                    </div>
+
+                    {/* 6. 현재 거주지 */}
+                    <div className="space-y-1.5">
+                      <label className="font-black text-slate-700 block">
+                        6. 현재 거주지 <span className="text-rose-600">*</span>
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { id: 'korea' as const, label: '🇰🇷 한국 거주 중' },
+                          { id: 'abroad' as const, label: '🌏 해외 거주 중' },
+                        ].map((reg) => (
+                          <button
+                            key={reg.id}
+                            type="button"
+                            onClick={() => setResidenceRegion(reg.id)}
+                            className={`py-2.5 px-3 rounded-xl font-black border cursor-pointer ${
+                              residenceRegion === reg.id
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-white text-slate-700 border-slate-300'
+                            }`}
+                          >
+                            {reg.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 7. 학습 맥락 (소속) */}
+                    <div className="space-y-1.5">
+                      <label className="font-black text-slate-700 block">
+                        7. 현재 한국어 학습 기관/맥락 <span className="text-rose-600">*</span>
+                      </label>
+                      <select
+                        value={learningContext}
+                        onChange={(e) =>
+                          setLearningContext(
+                            e.target.value as CorpusLearnerProfile['learning_context']
+                          )
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                      >
+                        {CORPUS_LEARNING_CONTEXT_OPTIONS.map((ctx) => (
+                          <option key={ctx.id} value={ctx.id}>
+                            {ctx.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* 8. 주된 학습 목적 */}
+                    <div className="space-y-1.5">
+                      <label className="font-black text-slate-700 block">
+                        8. 주된 한국어 학습 목적 <span className="text-rose-600">*</span>
+                      </label>
+                      <select
+                        value={learningPurpose}
+                        onChange={(e) =>
+                          setLearningPurpose(
+                            e.target.value as CorpusLearnerProfile['learning_purpose']
+                          )
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold"
+                      >
+                        {CORPUS_LEARNING_PURPOSE_OPTIONS.map((purp) => (
+                          <option key={purp.id} value={purp.id}>
+                            {purp.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                )}
               </div>
+
+              {/* L1 모어 화자 확인 필수 체크 (재외동포·계승어 화자 혼입 방지) */}
+              {speakerType === 'L1_NATIVE' && (
+                <label className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start gap-3 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={isKoreanFirstLanguage}
+                    onChange={(e) => setIsKoreanFirstLanguage(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-600 rounded mt-0.5 shrink-0"
+                  />
+                  <span className="text-xs text-emerald-950 font-bold leading-relaxed">
+                    <strong>[필수 · 한국어 모어(L1) 확인]</strong> 한국어가 나의 모국어(제1언어)이며, 한국어 환경에서 정규 교육을 받았습니다. (※ 재외동포·계승어 화자 등 외국어/이중언어 성장 배경인 경우 위에서 ‘한국어 학습자’를 선택해 주세요.)
+                  </span>
+                </label>
+              )}
 
               {/* IRB 약식 동의 */}
               <label className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3 cursor-pointer select-none">
@@ -760,13 +925,17 @@ export default function LearnerCorpusPortalPage() {
                   className="w-4 h-4 accent-indigo-600 rounded mt-0.5 shrink-0"
                 />
                 <span className="text-xs text-slate-800 font-bold leading-relaxed">
-                  <strong>[필수 연구 윤리 동의]</strong> 본인이 작성한 한국어 글과 기초 학습자 정보가 개인을 식별할 수 없도록 완전히 익명화되어 한국어 교육 학술 연구 및 학습자 말뭉치 구축에 활용되는 것에 동의합니다.
+                  <strong>[필수 연구 윤리 동의]</strong> 본인이 작성한 한국어 글과 기초 참여자 정보가 개인을 식별할 수 없도록 완전히 익명화되어 한국어 교육 학술 연구 및 대조 말뭉치 구축에 활용되는 것에 동의합니다.
                 </span>
               </label>
 
               <button
                 type="submit"
-                disabled={!irbConsentChecked || isRegistering}
+                disabled={
+                  !irbConsentChecked ||
+                  (speakerType === 'L1_NATIVE' && !isKoreanFirstLanguage) ||
+                  isRegistering
+                }
                 className="w-full py-4 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md cursor-pointer"
               >
                 {isRegistering ? (
@@ -799,15 +968,25 @@ export default function LearnerCorpusPortalPage() {
       <div className="bg-slate-900 text-white rounded-3xl p-5 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-[11px] font-black">
-              {learner.nationality_label} · TOPIK {learner.topik_level}급
+            <span
+              className={`px-2.5 py-0.5 rounded-full border text-[11px] font-black ${
+                learner.speaker_type === 'L1_NATIVE'
+                  ? 'bg-emerald-500/30 border-emerald-400/40 text-emerald-200'
+                  : 'bg-indigo-500/30 border-indigo-400/30 text-indigo-200'
+              }`}
+            >
+              {learner.speaker_type === 'L1_NATIVE'
+                ? '🇰🇷 한국어 모어 화자 (L1 비교군 · NATIVE)'
+                : `${learner.nationality_label} · TOPIK ${learner.topik_level}급`}
             </span>
             <span className="text-xs text-slate-300 font-bold">
               누적 작성 완료: <strong className="text-amber-300">{mySubmissions.length}편</strong>
             </span>
           </div>
           <div className="text-sm sm:text-base font-black text-white">
-            한국어 학습자 글쓰기 & 전문가 1:1 첨삭 센터
+            {learner.speaker_type === 'L1_NATIVE'
+              ? '한국어 글쓰기 문체·논리력 정밀 진단 센터 (L1 비교군)'
+              : '한국어 학습자 글쓰기 & 전문가 1:1 첨삭 센터'}
           </div>
         </div>
 
@@ -866,7 +1045,9 @@ export default function LearnerCorpusPortalPage() {
             <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-4">
               <Award className="w-12 h-12 text-emerald-600 mx-auto" />
               <h2 className="text-lg font-black text-slate-900">
-                현재 급수({learner.topik_level}급)에 열려 있는 모든 주제를 작성 완료하셨습니다!
+                {learner.speaker_type === 'L1_NATIVE'
+                  ? '현재 열려 있는 모든 비교군 주제를 작성 완료하셨습니다!'
+                  : `현재 급수(${learner.topik_level}급)에 열려 있는 모든 주제를 작성 완료하셨습니다!`}
               </h2>
               <p className="text-xs text-slate-600">
                 [내가 쓴 글 & 첨삭 결과] 탭에서 내가 작성한 글과 선생님의 정밀 첨삭 결과를 확인해 보세요.
@@ -887,17 +1068,27 @@ export default function LearnerCorpusPortalPage() {
                   <label className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5">
                     <BookOpen className="w-4 h-4 text-indigo-600" />
                     <span>
-                      내 수준({currentTopic?.target_levels_label}) 맞춤 작문 주제 선택 (미작성 주제 {availableTopics.length}개)
+                      {learner.speaker_type === 'L1_NATIVE'
+                        ? `한국인 비교군(L1) 작문 주제 선택 — 중·고급 우선 배정 (미작성 ${availableTopics.length}개)`
+                        : `내 수준(${currentTopic?.target_levels_label}) 맞춤 작문 주제 선택 (미작성 주제 ${availableTopics.length}개)`}
                     </span>
                   </label>
                   <span className="text-[11px] font-bold text-slate-500">
-                    ※ 이미 작성해 제출한 주제는 자동으로 목록에서 제외됩니다
+                    {learner.speaker_type === 'L1_NATIVE'
+                      ? '※ 중·고급 주제가 우선 추천되며, 추가 참여 시 다른 주제도 자유롭게 선택 가능합니다'
+                      : '※ 이미 작성해 제출한 주제는 자동으로 목록에서 제외됩니다'}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {availableTopics.map((t) => {
                     const isSelected = currentTopic?.topic_id === t.topic_id;
+                    const bandBadge =
+                      t.proficiency_band === 'advanced'
+                        ? '고급'
+                        : t.proficiency_band === 'intermediate'
+                        ? '중급'
+                        : '초급';
                     return (
                       <button
                         key={t.topic_id}
@@ -912,8 +1103,25 @@ export default function LearnerCorpusPortalPage() {
                             : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-white'
                         }`}
                       >
-                        <div className="text-[11px] font-black opacity-85">
-                          {t.genre_label} · 권장 {t.min_chars}~{t.max_chars}자
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-black opacity-85">
+                          <span>
+                            {t.genre_label} · 권장 {t.min_chars}~{t.max_chars}자
+                          </span>
+                          {learner.speaker_type === 'L1_NATIVE' && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
+                                isSelected
+                                  ? 'bg-white/20 text-white'
+                                  : t.proficiency_band === 'advanced'
+                                  ? 'bg-purple-100 text-purple-800'
+                                  : t.proficiency_band === 'intermediate'
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {bandBadge}
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs sm:text-sm font-black mt-0.5">
                           {t.title}

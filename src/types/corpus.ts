@@ -5,6 +5,21 @@
 
 export type CorpusProficiencyBand = 'beginner' | 'intermediate' | 'advanced';
 
+export type CorpusSpeakerType = 'L2_LEARNER' | 'L1_NATIVE';
+
+export type CorpusL1EducationLevel =
+  | 'high_school'
+  | 'undergraduate'
+  | 'graduate'
+  | 'bachelor_plus';
+
+export type CorpusL1MajorField =
+  | 'humanities_social'
+  | 'stem'
+  | 'education_korean'
+  | 'arts_sports'
+  | 'other';
+
 export type CorpusGenreType =
   | 'narrative_experience' // 서사·경험
   | 'description_daily' // 묘사·일상
@@ -35,27 +50,33 @@ export type SentenceErrorTagCode =
  * 주의: 이메일이나 실명 등 개인식별정보(PII)는 이 컬렉션에 절대 저장하지 않음
  */
 export interface CorpusLearnerProfile {
-  learner_code: string; // Primary Key: 국적3자리 + 숫자4자리 + 소문자2자리 (예: JAP2918vf)
+  learner_code: string; // Primary Key: 국적3자리 + 숫자4자리 + 소문자2자리 (예: JAP2918vf, KOR4821ab)
+  speaker_type?: CorpusSpeakerType; // 'L2_LEARNER' (기본값) | 'L1_NATIVE' (한국어 모어 화자 비교군)
+  is_korean_first_language?: boolean; // L1 모어 화자 확인 체크 (계승어/재외동포 혼입 방지)
+  education_level?: CorpusL1EducationLevel; // L1 비교군 통제 변인: 학력/재학 구분
+  major_field?: CorpusL1MajorField; // L1 비교군 통제 변인: 전공 계열
   age_group_or_birth: string; // 나이 (만 나이 또는 출생연도)
-  nationality_code: string; // 3자리 국가 약어 (JAP, CHN, VNM, USA, MMR 등)
-  nationality_label: string; // 국가명 (일본, 중국, 베트남 등)
+  nationality_code: string; // 3자리 국가 약어 (JAP, CHN, VNM, KOR 등)
+  nationality_label: string; // 국가명 (일본, 중국, 베트남, 대한민국 등)
   native_language: string; // 제1언어(모국어, L1)
-  topik_level: number; // 1 ~ 6 (미응시 초급은 1로 매핑, 자가진단 포함)
-  topik_status_label: string; // '1급', '2급', '3급', '4급', '5급', '6급', '미응시(초급 1~2급 수준)' 등
+  topik_level: number; // 1 ~ 6 (L1 모어 화자는 0 또는 NATIVE로 표기)
+  topik_status_label: string; // '1급'~'6급' 또는 L1 모어 화자의 경우 'NATIVE'
   proficiency_band: CorpusProficiencyBand; // 'beginner' (1~2급) | 'intermediate' (3~4급) | 'advanced' (5~6급)
-  study_duration_months: number; // 총 한국어 학습 기간(개월)
+  study_duration_months: number; // 총 한국어 학습 기간(개월, L1은 0)
   residence_region: 'korea' | 'abroad'; // 현재 거주지: 한국 거주 중 vs 해외 거주 중
   learning_context:
     | 'university_institute' // 대학 어학원(어학당)
     | 'undergrad_grad' // 대학 학부 및 대학원
     | 'sejong_institute' // 세종학당
     | 'private_academy' // 사설 학원
-    | 'self_study'; // 독학
+    | 'self_study' // 독학
+    | 'native_reference'; // L1 한국어 모어 화자 비교군
   learning_purpose:
     | 'academic' // 학문 목적 (대학·대학원 진학)
     | 'employment' // 취업·비즈니스
     | 'hobby' // 취미·교양
-    | 'marriage_migration'; // 결혼·이주
+    | 'marriage_migration' // 결혼·이주
+    | 'native_reference'; // L1 한국어 모어 화자 비교군
   irb_consent_agreed: boolean;
   irb_consent_at: string;
   total_submissions_count: number;
@@ -161,11 +182,16 @@ export interface CorpusSubmission {
 
   // 학습자 배경 스냅샷 (통계 분석 및 CSV 추출 속도 최적화)
   learner_snapshot: {
+    speaker_type?: CorpusSpeakerType; // 'L2_LEARNER' | 'L1_NATIVE'
+    is_korean_first_language?: boolean;
+    education_level?: string;
+    major_field?: string;
     age_group_or_birth: string;
     nationality_code: string;
     nationality_label: string;
     native_language: string;
     topik_level: number;
+    topik_status_label?: string; // 'NATIVE' for L1, or '1급'~'6급'
     proficiency_band: CorpusProficiencyBand;
     study_duration_months: number;
     residence_region: 'korea' | 'abroad';

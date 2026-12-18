@@ -18,6 +18,9 @@ import {
   CorpusTopic,
   CorpusSubmission,
   CorpusProficiencyBand,
+  CorpusSpeakerType,
+  CorpusL1EducationLevel,
+  CorpusL1MajorField,
   WritingProcessMetrics,
   AnalyticRubricScores,
   SentenceAnnotationItem,
@@ -173,6 +176,10 @@ export async function getLearnerNotifyEmailByCode(
 export async function registerCorpusLearnerTransaction(params: {
   authUid: string;
   notifyEmail?: string;
+  speakerType?: CorpusSpeakerType;
+  isKoreanFirstLanguage?: boolean;
+  educationLevel?: CorpusL1EducationLevel;
+  majorField?: CorpusL1MajorField;
   ageGroupOrBirth: string;
   nationalityCode: string;
   nationalityLabel: string;
@@ -188,6 +195,10 @@ export async function registerCorpusLearnerTransaction(params: {
   const {
     authUid,
     notifyEmail,
+    speakerType = 'L2_LEARNER',
+    isKoreanFirstLanguage,
+    educationLevel,
+    majorField,
     ageGroupOrBirth,
     nationalityCode,
     nationalityLabel,
@@ -244,6 +255,14 @@ export async function registerCorpusLearnerTransaction(params: {
       const nowIso = new Date().toISOString();
       const profile: CorpusLearnerProfile = {
         learner_code: chosenCode,
+        speaker_type: speakerType,
+        ...(speakerType === 'L1_NATIVE'
+          ? {
+              is_korean_first_language: Boolean(isKoreanFirstLanguage),
+              ...(educationLevel ? { education_level: educationLevel } : {}),
+              ...(majorField ? { major_field: majorField } : {}),
+            }
+          : {}),
         age_group_or_birth: ageGroupOrBirth.trim(),
         nationality_code: nationalityCode,
         nationality_label: nationalityLabel,
@@ -313,14 +332,36 @@ export async function getAllCorpusTopics(): Promise<CorpusTopic[]> {
 }
 
 /**
- * Scheme C: Filter topics matching learner's proficiency band, excluding completed topics and inactive/quota-full topics.
- * Sorts by `current_count ASC` so topics needing more samples are presented first!
+ * Scheme C:
+ * - L2 학습자: 본인 급수(proficiency_band)에 맞는 활성 주제 중 미작성 주제만 노출 (수집 적은 순 정렬)
+ * - L1 한국어 모어 화자 비교군: 중급·고급(intermediate / advanced) 주제를 우선 상단에 배정하고,
+ *   동일 참여자가 재시도할 경우 아직 작성하지 않은 다른 급수 주제도 자유롭게 선택 가능하도록 노출!
  */
 export function filterAvailableTopicsForLearner(
   allTopics: CorpusTopic[],
   learner: CorpusLearnerProfile
 ): CorpusTopic[] {
   const completedSet = new Set(learner.completed_topic_ids || []);
+  const isL1Native = learner.speaker_type === 'L1_NATIVE';
+
+  if (isL1Native) {
+    const bandPriority: Record<CorpusProficiencyBand, number> = {
+      advanced: 0,
+      intermediate: 1,
+      beginner: 2,
+    };
+    return allTopics
+      .filter((t) => {
+        if (!t.is_active) return false;
+        if (completedSet.has(t.topic_id)) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const pDiff = bandPriority[a.proficiency_band] - bandPriority[b.proficiency_band];
+        if (pDiff !== 0) return pDiff;
+        return a.current_count - b.current_count;
+      });
+  }
 
   return allTopics
     .filter((t) => {
@@ -416,8 +457,13 @@ export async function submitCorpusEssayTransaction(params: {
         topic.topic_id,
       ];
 
-      const nextTopicCount = (currentTopic.current_count || 0) + 1;
+      const isL1Native = currentLearner.speaker_type === 'L1_NATIVE';
+      // Only increment L2 target quota counter for L2 learners so L1 reference essays never prematurely close L2 topics
+      const nextTopicCount = isL1Native
+        ? currentTopic.current_count || 0
+        : (currentTopic.current_count || 0) + 1;
       const shouldAutoClose =
+        !isL1Native &&
         currentTopic.auto_close_on_quota &&
         nextTopicCount >= currentTopic.target_quota;
 
@@ -434,11 +480,20 @@ export async function submitCorpusEssayTransaction(params: {
         learner_code: currentLearner.learner_code,
         submission_seq: nextSeq,
         learner_snapshot: {
+          speaker_type: currentLearner.speaker_type || 'L2_LEARNER',
+          ...(isL1Native
+            ? {
+                is_korean_first_language: Boolean(currentLearner.is_korean_first_language),
+                ...(currentLearner.education_level ? { education_level: currentLearner.education_level } : {}),
+                ...(currentLearner.major_field ? { major_field: currentLearner.major_field } : {}),
+              }
+            : {}),
           age_group_or_birth: currentLearner.age_group_or_birth,
           nationality_code: currentLearner.nationality_code,
           nationality_label: currentLearner.nationality_label,
           native_language: currentLearner.native_language,
           topik_level: currentLearner.topik_level,
+          topik_status_label: currentLearner.topik_status_label || (isL1Native ? 'NATIVE' : `${currentLearner.topik_level}급`),
           proficiency_band: currentLearner.proficiency_band,
           study_duration_months: currentLearner.study_duration_months,
           residence_region: currentLearner.residence_region,

@@ -8,6 +8,7 @@ import {
  * 1. 국적 선택 및 패스코드 앞 3자리 영문 약어 매핑 (예: JAP2918vf)
  */
 export const CORPUS_NATIONALITIES = [
+  { code: 'KOR', label: '대한민국 (한국어 모어 화자 · L1)', defaultL1: '한국어' },
   { code: 'CHN', label: '중국 (China)', defaultL1: '중국어' },
   { code: 'VNM', label: '베트남 (Vietnam)', defaultL1: '베트남어' },
   { code: 'JAP', label: '일본 (Japan)', defaultL1: '일본어' },
@@ -24,6 +25,21 @@ export const CORPUS_NATIONALITIES = [
   { code: 'DEU', label: '독일 (Germany)', defaultL1: '독일어' },
   { code: 'IND', label: '인도 (India)', defaultL1: '힌디어/영어' },
   { code: 'ETC', label: '기타 국가 (Other)', defaultL1: '기타 언어' },
+] as const;
+
+export const CORPUS_L1_EDUCATION_OPTIONS = [
+  { id: 'high_school' as const, label: '고등학생 / 고졸' },
+  { id: 'undergraduate' as const, label: '대학교 재학 (학부)' },
+  { id: 'graduate' as const, label: '대학원 재학 / 수료 (석·박사)' },
+  { id: 'bachelor_plus' as const, label: '대학교 졸업 이상 (직장인·일반)' },
+] as const;
+
+export const CORPUS_L1_MAJOR_OPTIONS = [
+  { id: 'humanities_social' as const, label: '인문·사회계열 (경영·법학·어문 등)' },
+  { id: 'stem' as const, label: '이공·자연계열 (공학·IT·의약·자연)' },
+  { id: 'education_korean' as const, label: '교육·국어/한국어학계열' },
+  { id: 'arts_sports' as const, label: '예체능계열 (디자인·음악·체육)' },
+  { id: 'other' as const, label: '기타 / 해당 없음' },
 ] as const;
 
 export const CORPUS_LEARNING_CONTEXT_OPTIONS = [

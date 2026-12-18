@@ -90,6 +90,7 @@ export default function CorpusAdminWorkstationPage() {
     'all' | 'ai_graded_pending_admin' | 'admin_approved'
   >('all');
   const [bandFilter, setBandFilter] = useState<'all' | CorpusProficiencyBand>('all');
+  const [speakerFilter, setSpeakerFilter] = useState<'all' | 'L2_LEARNER' | 'L1_NATIVE'>('all');
   const [selectedSubId, setSelectedSubId] = useState<string>('');
   const [editMaskedText, setEditMaskedText] = useState<string>('');
   const [editRubricScores, setEditRubricScores] = useState<AnalyticRubricScores>({
@@ -223,12 +224,22 @@ export default function CorpusAdminWorkstationPage() {
     (acc, s) => acc + (s.sentence_count || 0),
     0
   );
+  const l1SubmissionsCount = submissions.filter(
+    (s) => (s.learner_snapshot.speaker_type || 'L2_LEARNER') === 'L1_NATIVE'
+  ).length;
+  const l2SubmissionsCount = submissions.length - l1SubmissionsCount;
+  const l1LearnersCount = learners.filter(
+    (l) => (l.speaker_type || 'L2_LEARNER') === 'L1_NATIVE'
+  ).length;
+  const l2LearnersCount = learners.length - l1LearnersCount;
 
   const filteredSubmissions = submissions.filter((s) => {
     if (statusFilter !== 'all' && s.review_status !== statusFilter) return false;
+    const sType = s.learner_snapshot.speaker_type || 'L2_LEARNER';
+    if (speakerFilter !== 'all' && sType !== speakerFilter) return false;
     if (
       bandFilter !== 'all' &&
-      s.learner_snapshot.proficiency_band !== bandFilter
+      s.topic_snapshot.proficiency_band !== bandFilter
     )
       return false;
     return true;
@@ -537,6 +548,7 @@ export default function CorpusAdminWorkstationPage() {
     const header = [
       'submission_id',
       'learner_code',
+      'speaker_type',
       'submission_seq',
       'review_status',
       'submitted_at',
@@ -546,11 +558,14 @@ export default function CorpusAdminWorkstationPage() {
       'nationality_label',
       'native_language',
       'topik_level',
+      'topik_status',
       'proficiency_band',
       'study_duration_months',
       'residence_region',
       'learning_context',
       'learning_purpose',
+      'l1_education_level',
+      'l1_major_field',
       'topic_id',
       'topic_genre_label',
       'topic_title',
@@ -610,9 +625,16 @@ export default function CorpusAdminWorkstationPage() {
         ? s.masked_text || applyAutoPiiMasking(s.raw_text)
         : s.raw_text;
 
+      const speakerTypeVal = s.learner_snapshot.speaker_type || 'L2_LEARNER';
+      const topikStatusVal =
+        speakerTypeVal === 'L1_NATIVE'
+          ? 'NATIVE'
+          : s.learner_snapshot.topik_status_label || `${s.learner_snapshot.topik_level}급`;
+
       rows.push([
         s.submission_id,
         s.learner_code,
+        speakerTypeVal,
         String(s.submission_seq),
         s.review_status,
         s.submitted_at,
@@ -621,12 +643,15 @@ export default function CorpusAdminWorkstationPage() {
         s.learner_snapshot.nationality_code,
         s.learner_snapshot.nationality_label,
         s.learner_snapshot.native_language,
-        String(s.learner_snapshot.topik_level),
+        speakerTypeVal === 'L1_NATIVE' ? 'NATIVE' : String(s.learner_snapshot.topik_level),
+        topikStatusVal,
         s.learner_snapshot.proficiency_band,
         String(s.learner_snapshot.study_duration_months),
         s.learner_snapshot.residence_region,
         s.learner_snapshot.learning_context,
         s.learner_snapshot.learning_purpose,
+        s.learner_snapshot.education_level || '',
+        s.learner_snapshot.major_field || '',
         s.topic_id,
         s.topic_snapshot.genre_label,
         s.topic_snapshot.title,
@@ -672,6 +697,7 @@ export default function CorpusAdminWorkstationPage() {
     const header = [
       'submission_id',
       'learner_code',
+      'speaker_type',
       'submission_seq',
       'nationality_code',
       'native_language',
@@ -697,6 +723,7 @@ export default function CorpusAdminWorkstationPage() {
 
     const rows: string[][] = [header];
     sorted.forEach((s) => {
+      const speakerTypeVal = s.learner_snapshot.speaker_type || 'L2_LEARNER';
       (s.final_sentences || []).forEach((sent) => {
         const origSent = useMaskedTextInCsv
           ? applyAutoPiiMasking(sent.original_sentence)
@@ -711,10 +738,11 @@ export default function CorpusAdminWorkstationPage() {
         rows.push([
           s.submission_id,
           s.learner_code,
+          speakerTypeVal,
           String(s.submission_seq),
           s.learner_snapshot.nationality_code,
           s.learner_snapshot.native_language,
-          String(s.learner_snapshot.topik_level),
+          speakerTypeVal === 'L1_NATIVE' ? 'NATIVE' : String(s.learner_snapshot.topik_level),
           s.learner_snapshot.proficiency_band,
           s.topic_id,
           s.topic_snapshot.title,
@@ -763,7 +791,10 @@ export default function CorpusAdminWorkstationPage() {
               </span>
             </h1>
             <p className="text-xs text-slate-300">
-              누적 참여 학습자 <strong>{learners.length}명</strong> (목표 200명+) · 누적 말뭉치 규모{' '}
+              누적 참여자 <strong>{learners.length}명</strong> (L2 학습자{' '}
+              <strong className="text-indigo-300">{l2LearnersCount}명·{l2SubmissionsCount}편</strong> /{' '}
+              🇰🇷 L1 한국인 비교군{' '}
+              <strong className="text-emerald-300">{l1LearnersCount}명·{l1SubmissionsCount}편</strong>) · 누적 말뭉치 규모{' '}
               <strong>{totalEojeols.toLocaleString()}어절</strong> ({totalSentences.toLocaleString()}문장)
             </p>
           </div>
@@ -1014,6 +1045,26 @@ export default function CorpusAdminWorkstationPage() {
               </div>
               <div className="flex flex-wrap gap-1.5 text-[11px]">
                 {[
+                  { id: 'all' as const, label: `전체 화자 (${submissions.length})` },
+                  { id: 'L2_LEARNER' as const, label: `🌏 L2 학습자 (${l2SubmissionsCount})` },
+                  { id: 'L1_NATIVE' as const, label: `🇰🇷 L1 한국인 (${l1SubmissionsCount})` },
+                ].map((sp) => (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    onClick={() => setSpeakerFilter(sp.id)}
+                    className={`px-2.5 py-1 rounded-lg font-black cursor-pointer ${
+                      speakerFilter === sp.id
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {sp.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                {[
                   { id: 'all' as const, label: '전 급수' },
                   { id: 'beginner' as const, label: '초급(1~2급)' },
                   { id: 'intermediate' as const, label: '중급(3~4급)' },
@@ -1078,8 +1129,9 @@ export default function CorpusAdminWorkstationPage() {
                       </div>
                       <div className="text-[11px] opacity-80 flex items-center justify-between">
                         <span>
-                          {sub.learner_snapshot.nationality_label} · TOPIK{' '}
-                          {sub.learner_snapshot.topik_level}급
+                          {(sub.learner_snapshot.speaker_type || 'L2_LEARNER') === 'L1_NATIVE'
+                            ? '🇰🇷 L1 한국인 비교군 · NATIVE'
+                            : `${sub.learner_snapshot.nationality_label} · TOPIK ${sub.learner_snapshot.topik_level}급`}
                         </span>
                         <span>
                           {sub.char_count}자 ({sub.sentence_count}문장)
@@ -1738,7 +1790,46 @@ export default function CorpusAdminWorkstationPage() {
       {/* TAB 3: CORPUS BALANCE DASHBOARD (Proficiency / Nationality / Tag) */}
       {/* ================================================================= */}
       {adminTab === 'balance' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="space-y-6">
+          {/* Top L2 vs L1 Contrastive Corpus Summary */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-black text-slate-900">
+                0. 대조 중간언어 분석(CIA) — 주제별 L2 학습자 vs 🇰🇷 L1 한국인 비교군 수집 현황
+              </h3>
+              <span className="text-xs font-bold text-slate-500">
+                CSV 추출 시 <code>speaker_type</code> 컬럼으로 즉시 그룹 비교 가능
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              {topics.map((t) => {
+                const topicSubs = submissions.filter((s) => s.topic_id === t.topic_id);
+                const l2Cnt = topicSubs.filter(
+                  (s) => (s.learner_snapshot.speaker_type || 'L2_LEARNER') === 'L2_LEARNER'
+                ).length;
+                const l1Cnt = topicSubs.filter(
+                  (s) => (s.learner_snapshot.speaker_type || 'L2_LEARNER') === 'L1_NATIVE'
+                ).length;
+                return (
+                  <div
+                    key={t.topic_id}
+                    className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5"
+                  >
+                    <div className="text-[11px] font-black text-slate-500">
+                      {t.target_levels_label} · {t.genre_label}
+                    </div>
+                    <div className="font-black text-slate-900 truncate">{t.title}</div>
+                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/80 font-bold">
+                      <span className="text-indigo-700">🌏 L2: {l2Cnt} / {t.target_quota}편</span>
+                      <span className="text-emerald-700">🇰🇷 L1 비교군: {l1Cnt}편</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* 1. Proficiency Band Distribution */}
           <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-xs">
             <h3 className="text-sm font-black text-slate-900">
@@ -1831,6 +1922,7 @@ export default function CorpusAdminWorkstationPage() {
                 );
               })}
             </div>
+          </div>
           </div>
         </div>
       )}
