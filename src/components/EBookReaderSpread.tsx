@@ -26,6 +26,7 @@ import {
   Moon,
   Columns,
   File,
+  Lock,
 } from 'lucide-react';
 import {
   AuthoringBlock,
@@ -57,6 +58,8 @@ interface EBookReaderSpreadProps {
   onNextChapter?: () => void;
   hasPrevChapter?: boolean;
   hasNextChapter?: boolean;
+  isPreviewMode?: boolean;
+  onUnlockFullAccess?: () => void;
 }
 
 export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
@@ -73,6 +76,8 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
   onNextChapter,
   hasPrevChapter = true,
   hasNextChapter = true,
+  isPreviewMode = false,
+  onUnlockFullAccess,
 }) => {
   // E-Reader preferences
   const [paperTheme, setPaperTheme] = useState<PaperTheme>('cream');
@@ -468,6 +473,39 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                         선결 과제(先決課題)
                       </button>
                       {injectZeroWidthWatermark('라 할 수 있습니다.', licenseToken)}
+                    </div>
+                  ) : isPreviewMode ? (
+                    <div className="space-y-4">
+                      <div className="relative">
+                        <div className="text-justify indent-4 leading-loose whitespace-pre-line">
+                          {injectZeroWidthWatermark(
+                            currentBlock.koContent.slice(
+                              0,
+                              Math.max(180, Math.floor(currentBlock.koContent.length * 0.42))
+                            ) + ' ...',
+                            licenseToken
+                          )}
+                        </div>
+                        <div className="pointer-events-none h-20 -mt-16 relative z-10 bg-gradient-to-t from-[#fbf9f4] via-[#fbf9f4]/90 to-transparent" />
+                      </div>
+                      <div className="p-5 rounded-2xl bg-slate-900 text-white border border-slate-700 shadow-lg space-y-3 font-sans">
+                        <div className="flex items-center gap-2 text-amber-300 text-xs font-black">
+                          <Lock className="w-4 h-4 shrink-0" />
+                          <span>1과 맛보기 미리보기 구간이 여기까지입니다</span>
+                        </div>
+                        <p className="text-xs text-slate-300 leading-relaxed">
+                          나머지 본문 지문, 핵심 문법 클리닉, 전체 어휘 주석 및 2~{totalChapters}강 전 커리큘럼은 정규 수강 신청 후 모두 열람하실 수 있습니다.
+                        </p>
+                        {onUnlockFullAccess && (
+                          <button
+                            type="button"
+                            onClick={onUnlockFullAccess}
+                            className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition-all cursor-pointer"
+                          >
+                            🔓 전체 커리큘럼 수강 신청하고 잠금 해제하기
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <div className="text-justify indent-4 leading-loose whitespace-pre-line">

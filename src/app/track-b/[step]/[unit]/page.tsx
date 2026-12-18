@@ -58,6 +58,7 @@ import { GenreBridgeSidebar } from '../../../../components/track-b/GenreBridgeSi
 import { ManuscriptGridEditor } from '../../../../components/editor/ManuscriptGridEditor';
 import { PostExperienceSurveyModal } from '../../../../components/survey/PostExperienceSurveyModal';
 import { analyzeToulminStructure, generateDevilsAdvocate } from '../../../../lib/services/trackBService';
+import { useHanUp, isMasterEmail } from '../../../../context/HanUpContext';
 
 type SessionStage = 1 | 2 | 3 | 4;
 
@@ -66,6 +67,15 @@ const CORE_REWARD_VOUCHER = 'HANUP-KAP-CORE8-REWARD';
 export default function TrackBUnitPage() {
   const params = useParams();
   const router = useRouter();
+  const { firebaseUser, currentUser, enrollments, openPaywallModal } = useHanUp();
+  const isAdminUnlocked = isMasterEmail(firebaseUser?.email || currentUser.email || '');
+  const isTrackBEnrolled = Boolean(
+    enrollments['hanup_track_b'] ||
+      enrollments['hanup_academic_step1'] ||
+      enrollments['hanup_academic_step2'] ||
+      enrollments['hanup_academic_step3'] ||
+      enrollments['hanup_academic_step4']
+  );
 
   const stepParam = Number(params.step) || 1;
   const unitParam = Number(params.unit) || 1;
@@ -183,14 +193,19 @@ export default function TrackBUnitPage() {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  // Check if unit is locked (Core Track: sequential unlocking for Units 1~8)
+  // Access Control: Admin = all 16 units 100% unlocked; Non-admin unpurchased = Unit 1 Stage 1 preview only
   const isUnitUnlocked = (unitNum: number) => {
-    if (unitNum > 8) return true; // Advanced Track: self-selected / open
-    if (unitNum === 1) return true; // First session always open
+    if (isAdminUnlocked) return true;
+    if (!isTrackBEnrolled) {
+      return unitNum === 1;
+    }
+    if (unitNum > 8) return true; // Advanced Track for enrolled students
+    if (unitNum === 1) return true;
     return completedUnits.includes(unitNum - 1);
   };
 
   const isCurrentUnitLocked = !isUnitUnlocked(currentUnit.unitNumber);
+  const isPreviewOnly = !isAdminUnlocked && !isTrackBEnrolled && currentUnit.unitNumber === 1;
 
   // Handle inserting discourse starter into manuscript editor
   const handleInsertDiscourseStarter = (starter: string) => {
@@ -591,6 +606,114 @@ export default function TrackBUnitPage() {
 
       {/* 3. Main Stage Content Area */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+        {isAdminUnlocked && (
+          <div className="p-3.5 rounded-2xl bg-emerald-950 text-emerald-100 border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs font-bold shadow-sm">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-black text-[11px]">
+                🔓 관리자 테스트 모드
+              </span>
+              <span>
+                관리자 계정으로 접속 중입니다. Track B 16유닛 전 과정과 4단계(딜레마·드릴·집필·AI 반론)가 모두 해금되어 있습니다.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {isPreviewOnly && (
+          <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
+            <div className="flex items-start gap-2.5">
+              <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-black text-sm">
+                  👀 Unit 1 맛보기 체험 모드 (Stage 1 딜레마 사례 일부 무료 공개)
+                </div>
+                <p className="text-amber-900/90 mt-0.5">
+                  비결제 일반 계정은 <strong>Unit 1의 Stage 1(딜레마 사례 분석)</strong>만 미리 보실 수 있습니다. Stage 2~4와 Unit 2~16은 수강 신청 시 모두 해금됩니다.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={openPaywallModal}
+              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs shrink-0 cursor-pointer"
+            >
+              🔓 전체 과정 해금하기
+            </button>
+          </div>
+        )}
+
+        {isCurrentUnitLocked ? (
+          <div className="bg-white rounded-3xl p-8 sm:p-12 border-2 border-dashed border-slate-200 shadow-sm text-center max-w-2xl mx-auto space-y-5">
+            <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+              <Lock className="w-8 h-8" />
+            </div>
+            <div className="space-y-2">
+              <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
+                🔒 Unit {currentUnit.unitNumber} 잠금됨
+              </span>
+              <h2 className="text-xl font-black text-slate-900">
+                {!isTrackBEnrolled
+                  ? 'Unit 2 이후는 정규 수강 신청 후 이용 가능합니다'
+                  : `Unit ${currentUnit.unitNumber - 1} 선수 학습을 먼저 완료해 주세요`}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+                {!isTrackBEnrolled
+                  ? '비결제 일반 계정은 Unit 1의 맛보기 구간만 체험할 수 있습니다. 수강 신청하시면 16유닛 전 과정과 AI 논증 반론 배틀이 모두 열립니다.'
+                  : '코어 트랙은 직전 유닛을 완료하면 순차적으로 열립니다.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => router.push('/track-b/1/1')}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer"
+              >
+                👀 Unit 1 맛보기 체험하기
+              </button>
+              <button
+                type="button"
+                onClick={openPaywallModal}
+                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs cursor-pointer"
+              >
+                🔓 수강 신청하고 전체 해금하기
+              </button>
+            </div>
+          </div>
+        ) : isPreviewOnly && currentStage > 1 ? (
+          <div className="bg-white rounded-3xl p-8 sm:p-12 border-2 border-dashed border-amber-300 shadow-sm text-center max-w-2xl mx-auto space-y-5">
+            <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+              <Lock className="w-8 h-8" />
+            </div>
+            <div className="space-y-2">
+              <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
+                👀 맛보기 1과 체험 제한
+              </span>
+              <h2 className="text-xl font-black text-slate-900">
+                Stage {currentStage} (문형 드릴·논증 집필·AI 반론 배틀)은 정규 수강 시 해금됩니다
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+                현재 맛보기 체험에서는 Stage 1(딜레마 사례 분석 &amp; 청중 설정)만 미리 체험하실 수 있습니다.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setCurrentStage(1)}
+                className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs cursor-pointer"
+              >
+                Stage 1 맛보기로 돌아가기
+              </button>
+              <button
+                type="button"
+                onClick={openPaywallModal}
+                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs cursor-pointer"
+              >
+                🔓 수강 신청하고 전체 해금하기
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* ========================================================= */}
         {/* Stage 1: 딜레마 사례 분석 & 청중 설정 (15분) */}
         {/* ========================================================= */}
@@ -1151,6 +1274,8 @@ export default function TrackBUnitPage() {
               </button>
             </div>
           </div>
+        )}
+        </>
         )}
       </main>
 

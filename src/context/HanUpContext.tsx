@@ -528,21 +528,8 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
   };
   const closeLegalModal = () => setIsLegalModalOpen(false);
 
-  // Default Initial Enrollments (2X Duration Guarantee: 2-week course = 28 days valid, 4-week course = 60 days valid)
-  const [enrollments, setEnrollments] = useState<Record<string, SeriesEnrollment>>({
-    hanup_topik_prep: {
-      seriesId: 'hanup_topik_prep',
-      enrolledAt: new Date(Date.now() - 2 * 86400000).toISOString(),
-      expiresAt: new Date(Date.now() + 26 * 86400000).toISOString(), // 28 days total (2 weeks * 2), 26 days remaining
-      completedChapterIds: ['ch_prep_01'],
-    },
-    hanup_topik_challenge: {
-      seriesId: 'hanup_topik_challenge',
-      enrolledAt: new Date(Date.now() - 5 * 86400000).toISOString(),
-      expiresAt: new Date(Date.now() + 55 * 86400000).toISOString(), // 60 days total (4 weeks * 2), 55 days remaining
-      completedChapterIds: ['ch_writing_04'],
-    },
-  });
+  // Default Initial Enrollments: Empty for guests/non-admin users (Chapter 1 partial preview only until enrolled)
+  const [enrollments, setEnrollments] = useState<Record<string, SeriesEnrollment>>({});
 
   // Notification Settings State (Push, Email, Marketing/Surprise Coupon Consent)
   const [notificationSettings, setNotificationSettings] = useState<UserNotificationSettings>({
@@ -575,57 +562,96 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
     chapterId: string,
     chapterIndex: number
   ): ChapterAccessStatus => {
-    if (isMasterEmail(currentUser.email) || currentRole === 'super_admin' || currentRole === 'instructor' || currentRole === 'org_admin') {
-      return { chapterId, isUnlocked: true, isCompleted: true, daysRemainingInCourse: 999 };
+    // 1. 공식 관리자 계정(ot.helper7@gmail.com)은 학생 화면 테스트를 위해 전 강좌·전 차시 100% 해금!
+    const activeEmail = firebaseUser?.email || currentUser.email || '';
+    if (isMasterEmail(activeEmail)) {
+      return {
+        chapterId,
+        isUnlocked: true,
+        isCompleted: false,
+        isPreviewOnly: false,
+        isAdminUnlocked: true,
+        daysRemainingInCourse: 999,
+      };
     }
 
+    // 2. 일반(비관리자) 계정: 정식 수강 등록(결제) 여부 확인
     const enrollment = enrollments[seriesId];
-    if (!enrollment && seriesId !== 'hanup_topik_prep' && seriesId !== 'hanup_life_step1') {
-      return { chapterId, isUnlocked: false, isCompleted: false, lockReason: 'unpurchased' };
+    if (!enrollment) {
+      // 미결제 일반 계정은 모든 시리즈에서 오직 [1과(chapterIndex === 0)]의 일부 맛보기만 허용!
+      if (chapterIndex === 0) {
+        return {
+          chapterId,
+          isUnlocked: true,
+          isCompleted: false,
+          isPreviewOnly: true,
+          isAdminUnlocked: false,
+          daysRemainingInCourse: 0,
+        };
+      }
+      // 2과 이후(chapterIndex >= 1)는 완전 잠금
+      return {
+        chapterId,
+        isUnlocked: false,
+        isCompleted: false,
+        isPreviewOnly: false,
+        isAdminUnlocked: false,
+        lockReason: 'unpurchased',
+      };
     }
 
-    const enrolledAt = enrollment ? new Date(enrollment.enrolledAt).getTime() : Date.now();
+    const enrolledAt = new Date(enrollment.enrolledAt).getTime();
     // Default 2X validity period: 60 days for 4-week 12-chapter courses, 28 days for short courses
     const defaultValidityDays =
       seriesId.includes('prep') || seriesId.includes('challenge') || seriesId.includes('master')
         ? 60
         : 28;
-    const expiresAt = enrollment ? new Date(enrollment.expiresAt).getTime() : Date.now() + defaultValidityDays * 86400000;
+    const expiresAt = enrollment.expiresAt
+      ? new Date(enrollment.expiresAt).getTime()
+      : enrolledAt + defaultValidityDays * 86400000;
     const now = Date.now();
 
-    // 1. Check Course Expiration (Sunset Policy)
+    // 3. Check Course Expiration (Sunset Policy)
     if (now > expiresAt) {
       return {
         chapterId,
         isUnlocked: false,
         isCompleted: false,
+        isPreviewOnly: false,
         lockReason: 'course_expired',
         daysRemainingInCourse: 0,
       };
     }
 
     const daysRemaining = Math.max(0, Math.ceil((expiresAt - now) / 86400000));
-    const completedList = enrollment ? enrollment.completedChapterIds : [];
+    const completedList = enrollment.completedChapterIds || [];
     const isCompleted = completedList.includes(chapterId);
 
-    // First chapter is always unlocked
+    // First chapter is always unlocked for enrolled students
     if (chapterIndex === 0) {
-      return { chapterId, isUnlocked: true, isCompleted, daysRemainingInCourse: daysRemaining };
+      return {
+        chapterId,
+        isUnlocked: true,
+        isCompleted,
+        isPreviewOnly: false,
+        daysRemainingInCourse: daysRemaining,
+      };
     }
 
-    // 2. Condition 1: Prerequisite Chapter Completed
+    // 4. Condition 1: Prerequisite Chapter Completed
     const hasCompletedPrereq = completedList.length >= chapterIndex;
     if (!hasCompletedPrereq) {
       return {
         chapterId,
         isUnlocked: false,
         isCompleted: false,
+        isPreviewOnly: false,
         lockReason: 'prerequisite_incomplete',
         daysRemainingInCourse: daysRemaining,
       };
     }
 
-    // 3. Condition 2: Drip Release Date Reached
+    // 5. Condition 2: Drip Release Date Reached
     const daysPassed = Math.floor((now - enrolledAt) / 86400000) + 1;
     const requiredDay = getRequiredDripDay(seriesId, chapterIndex);
     if (daysPassed < requiredDay) {
@@ -634,6 +660,7 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
         chapterId,
         isUnlocked: false,
         isCompleted: false,
+        isPreviewOnly: false,
         lockReason: 'drip_date_not_reached',
         unlockDate,
         daysRemainingInCourse: daysRemaining,
@@ -644,19 +671,16 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
       chapterId,
       isUnlocked: true,
       isCompleted,
+      isPreviewOnly: false,
       daysRemainingInCourse: daysRemaining,
     };
   };
 
   const markChapterCompleted = (seriesId: string, chapterId: string) => {
-    const defaultValidityDays = seriesId.includes('challenge') || seriesId.includes('master') ? 60 : 28;
     setEnrollments((prev) => {
-      const existing = prev[seriesId] || {
-        seriesId,
-        enrolledAt: new Date().toISOString(),
-        expiresAt: new Date(Date.now() + defaultValidityDays * 86400000).toISOString(),
-        completedChapterIds: [],
-      };
+      const existing = prev[seriesId];
+      // Do not auto-enroll unpurchased preview users when they interact with Chapter 1 preview
+      if (!existing) return prev;
       if (existing.completedChapterIds.includes(chapterId)) return prev;
       return {
         ...prev,

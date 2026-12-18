@@ -640,6 +640,8 @@ export interface ChapterAccessStatus {
   chapterId: string;
   isUnlocked: boolean;
   isCompleted: boolean;
+  isPreviewOnly?: boolean; // 비관리자 미결제 계정: 1과 일부 맛보기 전용
+  isAdminUnlocked?: boolean; // 관리자 계정 테스트 모드: 전 강좌·전 차시 100% 해금
   lockReason?: 'prerequisite_incomplete' | 'drip_date_not_reached' | 'course_expired' | 'unpurchased';
   unlockDate?: string;
   daysRemainingInCourse?: number;

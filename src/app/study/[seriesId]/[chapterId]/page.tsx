@@ -149,12 +149,22 @@ export default function SmartStudyViewerPage() {
     { id: 'ch_prep_12', num: 12, title: '제12회: TOPIK I 실전 모의평가 & 총정리', day: 26 },
   ];
 
+  const parsedNumericSuffix = (() => {
+    const m = chapterId.match(/_(\d+)$/);
+    return m ? Math.max(0, parseInt(m[1], 10) - 1) : 0;
+  })();
+
   const chapterIndex =
-    seriesId === 'hanup_topik_prep' || chapterId.startsWith('ch_prep_')
+    currentChapterIndexInSeries >= 0
+      ? currentChapterIndexInSeries
+      : seriesId === 'hanup_topik_prep' || chapterId.startsWith('ch_prep_')
       ? Math.max(0, prepChapterList.findIndex((c) => c.id === chapterId))
-      : 0;
+      : parsedNumericSuffix;
 
   const accessStatus = checkChapterAccess(seriesId, chapterId, chapterIndex);
+  const firstChapterIdForSeries =
+    seriesChapters[0]?.chapterId ||
+    (seriesId === 'hanup_topik_prep' ? 'ch_prep_01' : chapterId);
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<'concept' | 'listening' | 'writing'>('concept');
@@ -992,6 +1002,46 @@ export default function SmartStudyViewerPage() {
         )}
       </div>
 
+      {/* Admin Full-Unlock Banner OR Non-Admin Chapter 1 Partial Preview Banner */}
+      {accessStatus.isAdminUnlocked && (
+        <div className="p-3.5 rounded-2xl bg-emerald-950 text-emerald-100 border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2 text-xs font-bold shadow-sm">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-black text-[11px]">
+              🔓 관리자 테스트 모드
+            </span>
+            <span>
+              관리자 계정으로 접속 중입니다. 모든 커리큘럼·전 차시·듣기·쓰기 AI 첨삭이 100% 해금된 상태로 학생 화면을 테스트할 수 있습니다.
+            </span>
+          </div>
+          <span className="text-[11px] text-emerald-300 font-mono">
+            (일반 비결제 계정은 1과 일부 맛보기만 노출)
+          </span>
+        </div>
+      )}
+
+      {accessStatus.isPreviewOnly && (
+        <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
+          <div className="flex items-start gap-2.5">
+            <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-black text-sm">
+                👀 1과 맛보기 체험 모드 (일부 구간만 무료 공개)
+              </div>
+              <p className="text-amber-900/90 mt-0.5">
+                현재 비결제 계정으로 접속 중입니다. <strong>1과 본문 일부와 대표 1문항</strong>을 미리 체험해 보실 수 있으며, 전체 본문·듣기 딕테이션·AI 1:1 첨삭·2과 이후 커리큘럼은 수강 신청 시 모두 열립니다.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openPaywallModal}
+            className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs shrink-0 shadow-xs cursor-pointer"
+          >
+            🔓 전체 강좌 해금하기
+          </button>
+        </div>
+      )}
+
       {/* 2. Main Study Content Area or Locked Gate View */}
       {!accessStatus.isUnlocked ? (
         <div className="bg-white rounded-3xl p-8 sm:p-12 border-2 border-dashed border-slate-200 shadow-sm text-center max-w-2xl mx-auto space-y-6 animate-in fade-in zoom-in-95 duration-200">
@@ -1059,13 +1109,21 @@ export default function SmartStudyViewerPage() {
             )}
 
             {accessStatus.lockReason === 'unpurchased' && (
-              <button
-                onClick={openPaywallModal}
-                className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm shadow-md transition-all hover:scale-105 flex items-center justify-center gap-2"
-              >
-                <span>수강 신청 및 결제하기</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <>
+                <Link
+                  href={`/study/${seriesId}/${firstChapterIdForSeries}`}
+                  className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm shadow-md transition-all hover:scale-105 flex items-center justify-center gap-2"
+                >
+                  <span>👀 1과 맛보기 먼저 체험하기</span>
+                </Link>
+                <button
+                  onClick={openPaywallModal}
+                  className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm shadow-md transition-all hover:scale-105 flex items-center justify-center gap-2"
+                >
+                  <span>수강 신청 및 결제하기</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -1099,9 +1157,11 @@ export default function SmartStudyViewerPage() {
             }}
             hasPrevChapter={Boolean(prevChapter)}
             hasNextChapter={Boolean(nextChapter)}
+            isPreviewMode={Boolean(accessStatus.isPreviewOnly)}
+            onUnlockFullAccess={openPaywallModal}
           />
 
-          {/* Chapter Verification Quiz (Prep & Writing #53 Special) */}
+          {/* Chapter Verification Quiz (Prep, Challenge, Master & Writing #53 Special) */}
           {readingQuestions.length > 0 && (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1110,31 +1170,33 @@ export default function SmartStudyViewerPage() {
                   <span>
                     {chapterId.startsWith('ch_w53_')
                       ? `📊 쓰기 53번 공식·도표 확인 퀴즈 (${readingQuestions.length}문항)`
-                      : `📖 TOPIK 준비편 권말 부록 실전 읽기 평가 (${readingQuestions.length}문항)`}
+                      : `📖 실전 읽기 확인 평가 (${accessStatus.isPreviewOnly ? '맛보기 1문항 공개' : `${readingQuestions.length}문항`})`}
                   </span>
                 </h3>
                 <span className="text-[11px] text-slate-500 font-medium">정답을 클릭하면 즉시 해설과 피드백이 제공됩니다.</span>
               </div>
 
               <div className="space-y-4">
-                {readingQuestions.map((q) => {
-                  const isSelected = selectedAnswers[q.itemId] !== undefined;
+                {(accessStatus.isPreviewOnly ? readingQuestions.slice(0, 1) : readingQuestions).map((q, qIdx) => {
                   const selectedIdx = selectedAnswers[q.itemId];
                   const isCorrect = selectedIdx === q.correctIndex;
                   const showFb = showAnswerFeedback[q.itemId];
+                  const stemText = q.passage || q.questionStem;
+                  const explText =
+                    q.multilingualExplanations?.[lang] || q.explanation || q.explanationKo;
 
                   return (
                     <div key={q.itemId} className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-xs font-black text-emerald-900 bg-emerald-100 px-2.5 py-0.5 rounded-md">
-                          [문항 {q.questionNumber}번]
+                          {q.questionNumber ? `[문항 ${q.questionNumber}번]` : `[실전 ${qIdx + 1}번]`}
                         </span>
-                        <span className="text-xs text-slate-500 font-semibold">{q.directionKo}</span>
+                        <span className="text-xs text-slate-500 font-semibold">{q.directionKo || q.skillNameKo}</span>
                       </div>
 
-                      {q.passage && (
+                      {stemText && (
                         <div className="p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 leading-relaxed font-sans whitespace-pre-line">
-                          {q.passage}
+                          {stemText}
                         </div>
                       )}
 
@@ -1173,12 +1235,33 @@ export default function SmartStudyViewerPage() {
                               (정답: {q.correctIndex + 1}번 {q.options[q.correctIndex]})
                             </span>
                           </div>
-                          <p className="text-[11px] leading-relaxed text-slate-700">{q.explanation}</p>
+                          <p className="text-[11px] leading-relaxed text-slate-700">{explText}</p>
                         </div>
                       )}
                     </div>
                   );
                 })}
+
+                {accessStatus.isPreviewOnly && readingQuestions.length > 1 && (
+                  <div className="p-5 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-xs space-y-1">
+                      <div className="font-black text-amber-300 flex items-center gap-1.5">
+                        <Lock className="w-4 h-4" />
+                        <span>나머지 실전 문항 {readingQuestions.length - 1}개 및 듣기·AI 첨삭 잠금됨</span>
+                      </div>
+                      <p className="text-slate-300">
+                        정규 수강 신청 시 전체 실전 문항과 6개국어 정밀 해설이 모두 열립니다.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openPaywallModal}
+                      className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shrink-0 cursor-pointer"
+                    >
+                      🔓 전체 문항 해금하기
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1188,7 +1271,33 @@ export default function SmartStudyViewerPage() {
       {/* =========================================================================
           TAB 2: LISTENING & DICTATION PLAYER (TTS + FILL-IN-THE-BLANK)
       ========================================================================= */}
-      {activeTab === 'listening' && (
+      {activeTab === 'listening' && accessStatus.isPreviewOnly && (
+        <div className="bg-white rounded-3xl p-8 sm:p-12 border-2 border-dashed border-amber-300 shadow-sm text-center max-w-2xl mx-auto space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+            <Lock className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
+              👀 1과 맛보기 체험 제한
+            </span>
+            <h3 className="text-xl font-black text-slate-900">
+              원어민 듣기 딕테이션 &amp; 실전 듣기 평가는 정규 수강 시 열립니다
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
+              현재 비결제 계정은 <strong>1과 전자책 본문 일부와 대표 1문항</strong>만 맛보기로 열람 가능합니다. 수강 신청 시 전체 듣기 음원, 딕테이션, 소리튜터 발음 교정이 모두 해금됩니다.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openPaywallModal}
+            className="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm shadow-md cursor-pointer"
+          >
+            🔓 수강 신청하고 전체 해금하기
+          </button>
+        </div>
+      )}
+
+      {activeTab === 'listening' && !accessStatus.isPreviewOnly && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-8">
           {/* Audio Player Card */}
           <div className="p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
@@ -1514,28 +1623,31 @@ export default function SmartStudyViewerPage() {
               </div>
 
               <div className="space-y-4">
-                {listeningQuestions.map((q) => {
+                {listeningQuestions.map((q, qIdx) => {
                   const selectedIdx = selectedAnswers[q.itemId];
                   const isCorrect = selectedIdx === q.correctIndex;
                   const showFb = showAnswerFeedback[q.itemId];
+                  const listenText = q.passage || q.questionStem;
+                  const listenExpl =
+                    q.multilingualExplanations?.[lang] || q.explanation || q.explanationKo;
 
                   return (
                     <div key={q.itemId} className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-xs font-black text-blue-900 bg-blue-100 px-2.5 py-0.5 rounded-md">
-                          [듣기 문항 {q.questionNumber}번]
+                          {q.questionNumber ? `[듣기 문항 ${q.questionNumber}번]` : `[듣기 실전 ${qIdx + 1}번]`}
                         </span>
-                        <span className="text-xs text-slate-500 font-semibold">{q.directionKo}</span>
+                        <span className="text-xs text-slate-500 font-semibold">{q.directionKo || q.skillNameKo}</span>
                       </div>
 
-                      {q.passage && (
+                      {listenText && (
                         <div className="p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 leading-relaxed font-sans whitespace-pre-line">
                           <div className="font-bold text-slate-500 mb-1 flex items-center justify-between">
-                            <span>[대화 지문 텍스트]</span>
+                            <span>[대화·담화 지문 텍스트]</span>
                             <button
                               onClick={() => {
-                                const sentence = q.passage?.split('\n')[0] || '';
-                                openSoriTutor(sentence.replace(/^[가-힣]+:\s*/, ''));
+                                const sentence = listenText.split('\n').find((line) => line.trim().length > 5) || listenText;
+                                openSoriTutor(sentence.replace(/^[가-힣A-Za-z0-9\[\]\s]+:\s*/, '').slice(0, 120));
                               }}
                               className="text-[10px] text-emerald-700 font-bold hover:underline flex items-center gap-1"
                             >
@@ -1543,7 +1655,7 @@ export default function SmartStudyViewerPage() {
                               <span>소리튜터로 이 대화 발음하기</span>
                             </button>
                           </div>
-                          {q.passage}
+                          {listenText}
                         </div>
                       )}
 
@@ -1582,7 +1694,9 @@ export default function SmartStudyViewerPage() {
                               (정답: {q.correctIndex + 1}번 {q.options[q.correctIndex]})
                             </span>
                           </div>
-                          <p className="text-[11px] leading-relaxed text-slate-700">{q.explanation}</p>
+                          <p className="text-[11px] leading-relaxed text-slate-700">
+                            {q.multilingualExplanations?.[lang] || q.explanation || q.explanationKo}
+                          </p>
                         </div>
                       )}
                     </div>
@@ -1597,7 +1711,33 @@ export default function SmartStudyViewerPage() {
       {/* =========================================================================
           TAB 3: WRITING 53·54 & REAL-TIME AI TUTOR (HUMAN-IN-THE-LOOP CORNERSTONE)
       ========================================================================= */}
-      {activeTab === 'writing' && (
+      {activeTab === 'writing' && accessStatus.isPreviewOnly && (
+        <div className="bg-white rounded-3xl p-8 sm:p-12 border-2 border-dashed border-amber-300 shadow-sm text-center max-w-2xl mx-auto space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+            <Lock className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
+              👀 1과 맛보기 체험 제한
+            </span>
+            <h3 className="text-xl font-black text-slate-900">
+              실전 쓰기 빈칸 훈련 &amp; AI 1:1 정밀 첨삭은 정규 수강 시 열립니다
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
+              현재 비결제 계정은 <strong>1과 전자책 본문 일부와 대표 1문항</strong>만 맛보기로 열람 가능합니다. 정규 수강 신청 시 쓰기 51·52·53·54번 전용 AI 정밀 첨삭과 모범 답안 전체가 해금됩니다.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openPaywallModal}
+            className="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs sm:text-sm shadow-md cursor-pointer"
+          >
+            🔓 수강 신청하고 전체 해금하기
+          </button>
+        </div>
+      )}
+
+      {activeTab === 'writing' && !accessStatus.isPreviewOnly && (
         <div className="space-y-6">
           {/* ⚡ 1. Daily Quota Badge & Pro Paywall Funnel Bar */}
           {(() => {
