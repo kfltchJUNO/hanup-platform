@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { BookCategoryData } from './FannedBookStack';
 import { BookCover } from '../BookCover';
-import { useHanUp } from '../../context/HanUpContext';
+import { useHanUp, isMasterEmail } from '../../context/HanUpContext';
 import { APP_CONFIG } from '../../lib/config';
 import { signInWithGoogle } from '../../lib/firebase';
 
@@ -146,7 +146,14 @@ export const CategoryBookModal: React.FC<CategoryBookModalProps> = ({
   category,
   onOpenSoriTutor,
 }) => {
-  const { switchRole, isLoggedIn, currentUser, loginAsCustomUser } = useHanUp();
+  const { switchRole, isLoggedIn, firebaseUser, currentUser, loginAsCustomUser } = useHanUp();
+  const effectiveLoggedIn = Boolean(firebaseUser || isLoggedIn);
+  const activeEmail = firebaseUser?.email || currentUser?.email || '';
+  const activeDisplayName =
+    firebaseUser?.displayName ||
+    currentUser?.name ||
+    (activeEmail ? activeEmail.split('@')[0] : '학습자');
+  const isAdmin = isMasterEmail(activeEmail);
 
   const [step, setStep] = useState<FunnelStep>('step1_auth_and_books');
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -200,8 +207,12 @@ export const CategoryBookModal: React.FC<CategoryBookModalProps> = ({
 
   const questions = LEVEL_TEST_QUESTIONS[category.key] || LEVEL_TEST_QUESTIONS.topik;
 
-  // Google Login Handler
+  // Google Login Handler (Never re-prompt if already logged in!)
   const handleGoogleLogin = async () => {
+    if (effectiveLoggedIn) {
+      setStep('step2_pre_survey');
+      return;
+    }
     setIsGoogleLoading(true);
     try {
       const result = await signInWithGoogle();
@@ -210,20 +221,10 @@ export const CategoryBookModal: React.FC<CategoryBookModalProps> = ({
           email: result.user.email || 'google_student@gmail.com',
           name: result.user.displayName || '구글 학습자',
         });
-      } else {
-        // Fallback when popup is closed or Firebase key is not configured
-        loginAsCustomUser({
-          email: 'student.google@gmail.com',
-          name: 'Google 학습자',
-        });
+        setStep('step2_pre_survey');
       }
-      setStep('step2_pre_survey');
     } catch {
-      loginAsCustomUser({
-        email: 'student.google@gmail.com',
-        name: 'Google 학습자',
-      });
-      setStep('step2_pre_survey');
+      // User closed popup or auth failed — keep on step 1 without overwriting session
     } finally {
       setIsGoogleLoading(false);
     }
@@ -341,7 +342,7 @@ export const CategoryBookModal: React.FC<CategoryBookModalProps> = ({
 
   // Step Indicator Metadata
   const stepBadges = [
-    { key: 'step1_auth_and_books', num: 1, label: '교재 확인·로그인' },
+    { key: 'step1_auth_and_books', num: 1, label: effectiveLoggedIn ? '교재 선택' : '교재 확인·로그인' },
     { key: 'step2_pre_survey', num: 2, label: '기초 설문' },
     { key: 'step3_level_test', num: 3, label: '레벨 테스트' },
     { key: 'step4_dry_result', num: 4, label: '요약 결과' },
@@ -424,52 +425,98 @@ export const CategoryBookModal: React.FC<CategoryBookModalProps> = ({
           {/* ----------------------------------------------------- */}
           {step === 'step1_auth_and_books' && (
             <div className="space-y-6 animate-in fade-in duration-150">
-              {/* Google Login Prompt Box */}
-              <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-indigo-200 shadow-md space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-black">
-                      <UserCheck className="w-3.5 h-3.5" />
-                      <span>STEP 1. 학습 계정 연동 및 진단 시작</span>
+              {/* Already Logged In Banner OR Google Login Prompt Box */}
+              {effectiveLoggedIn ? (
+                <div
+                  className={`rounded-3xl p-5 sm:p-6 border-2 shadow-md space-y-3 ${
+                    isAdmin
+                      ? 'bg-emerald-50/80 border-emerald-300'
+                      : 'bg-indigo-50/60 border-indigo-200'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-black ${
+                          isAdmin
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-indigo-600 text-white'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>
+                          {isAdmin
+                            ? `🔓 관리자 로그인됨 (${activeEmail}) · 전 차시 100% 해금`
+                            : `✅ ${activeDisplayName}님 로그인 완료 (${activeEmail})`}
+                        </span>
+                      </div>
+                      <h4 className="text-base sm:text-lg font-black text-slate-900">
+                        {isAdmin
+                          ? '아래 교재를 클릭하면 전 차시가 해금된 학생 학습 화면으로 바로 이동합니다'
+                          : '아래 교재를 바로 열어 학습하거나, 1분 레벨 테스트로 맞춤 교재를 추천받으세요'}
+                      </h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {isAdmin
+                          ? '관리자 계정에서는 재로그인 없이 모든 교재의 1~12강, 듣기·쓰기 AI 첨삭을 즉시 테스트하실 수 있습니다. (신규 학생용 설문·레벨 테스트 흐름 테스트도 오른쪽 버튼으로 가능)'
+                          : '이미 계정이 연동되어 있어 별도 로그인 없이 바로 설문·레벨 테스트 및 교재 체험을 진행하실 수 있습니다.'}
+                      </p>
                     </div>
-                    <h4 className="text-base sm:text-lg font-black text-slate-900">
-                      Google 아이디로 시작하고 무료 레벨 테스트와 1차시 체험을 진행하세요
-                    </h4>
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      로그인 후 설문 및 레벨 테스트를 완료하면 <strong>1차시 무료 체험</strong>과 함께 <strong>얼리버드 할인 쿠폰</strong>이 계정에 자동 예약됩니다.
-                    </p>
-                  </div>
 
-                  <div className="flex flex-col gap-2 shrink-0 sm:w-64">
-                    <button
-                      type="button"
-                      onClick={handleGoogleLogin}
-                      disabled={isGoogleLoading}
-                      className="w-full py-3 px-4 rounded-2xl bg-slate-900 hover:bg-indigo-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow-lg transition-all cursor-pointer"
-                    >
-                      <span className="w-5 h-5 rounded-full bg-white text-slate-900 font-black text-xs flex items-center justify-center">
-                        G
-                      </span>
-                      <span>
-                        {isGoogleLoading
-                          ? 'Google 연동 중...'
-                          : isLoggedIn
-                          ? 'Google 계정으로 계속하기'
-                          : 'Google 아이디로 3초 시작'}
-                      </span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setStep('step2_pre_survey')}
-                      className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[11px] transition-colors cursor-pointer"
-                    >
-                      비회원으로 먼저 설문·레벨테스트 진행하기 →
-                    </button>
+                    <div className="flex flex-col gap-2 shrink-0 sm:w-60">
+                      <button
+                        type="button"
+                        onClick={() => setStep('step2_pre_survey')}
+                        className="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                      >
+                        <span>설문 · 레벨 테스트 시작</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-indigo-200 shadow-md space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-black">
+                        <UserCheck className="w-3.5 h-3.5" />
+                        <span>STEP 1. 학습 계정 연동 및 진단 시작</span>
+                      </div>
+                      <h4 className="text-base sm:text-lg font-black text-slate-900">
+                        Google 아이디로 시작하고 무료 레벨 테스트와 1차시 체험을 진행하세요
+                      </h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        로그인 후 설문 및 레벨 테스트를 완료하면 <strong>1차시 무료 체험</strong>과 함께 <strong>얼리버드 할인 쿠폰</strong>이 계정에 자동 예약됩니다.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col gap-2 shrink-0 sm:w-64">
+                      <button
+                        type="button"
+                        onClick={handleGoogleLogin}
+                        disabled={isGoogleLoading}
+                        className="w-full py-3 px-4 rounded-2xl bg-slate-900 hover:bg-indigo-600 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow-lg transition-all cursor-pointer"
+                      >
+                        <span className="w-5 h-5 rounded-full bg-white text-slate-900 font-black text-xs flex items-center justify-center">
+                          G
+                        </span>
+                        <span>
+                          {isGoogleLoading ? 'Google 연동 중...' : 'Google 아이디로 3초 시작'}
+                        </span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setStep('step2_pre_survey')}
+                        className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[11px] transition-colors cursor-pointer"
+                      >
+                        비회원으로 먼저 설문·레벨테스트 진행하기 →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Free-Talk SoriTutor Notice Banner (Only for 'life' category) */}
               {category.key === 'life' && (
@@ -542,6 +589,28 @@ export const CategoryBookModal: React.FC<CategoryBookModalProps> = ({
                               • {h}
                             </span>
                           ))}
+                        </div>
+                        <div className="pt-2">
+                          <Link
+                            href={book.link}
+                            onClick={onClose}
+                            className={`w-full py-2 px-3 rounded-xl font-black text-xs inline-flex items-center justify-center gap-1.5 transition-all ${
+                              isAdmin
+                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                                : effectiveLoggedIn
+                                ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+                                : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                            }`}
+                          >
+                            <span>
+                              {isAdmin
+                                ? '🔓 전 차시 바로 테스트 열기'
+                                : effectiveLoggedIn
+                                ? '📖 교재 바로 열기 (1과 맛보기)'
+                                : '👀 1과 맛보기 미리보기'}
+                            </span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
                         </div>
                       </div>
                     </div>
