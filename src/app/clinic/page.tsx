@@ -437,7 +437,10 @@ export default function TopikItemBankPage() {
     const canPlay = isUnlocked || isCardFreePreview;
     const area = classifyArea(q);
     const isListening = area === 'listening';
-    const isBlind = Boolean(blindScripts[q.itemId]);
+    // Hide listening transcripts by default for authentic TOPIK listening practice
+    const isBlind = blindScripts[q.itemId] ?? true;
+    const toggleBlind = () =>
+      setBlindScripts((prev) => ({ ...prev, [q.itemId]: !(prev[q.itemId] ?? true) }));
     const isSpeaking = speakingItemId === q.itemId;
     const picked = selectedAnswers[q.itemId];
     const isSubmitted = Boolean(submittedAnswers[q.itemId]);
@@ -574,7 +577,7 @@ export default function TopikItemBankPage() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setBlindScripts((prev) => ({ ...prev, [q.itemId]: !prev[q.itemId] }))}
+                    onClick={toggleBlind}
                     className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                   >
                     {isBlind ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
@@ -1207,15 +1210,44 @@ export default function TopikItemBankPage() {
                         </div>
 
                         <div className="space-y-2">
-                          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-900 font-semibold">
-                            {renderFormattedStem(q.questionStem || q.passage || '')}
-                          </div>
-                          {(q.passageOrAudioText || q.passage) &&
-                            (q.passageOrAudioText || q.passage) !== q.questionStem && (
-                              <div className="p-4 rounded-xl bg-indigo-50/60 border-2 border-indigo-200/80 text-sm text-slate-900 font-medium whitespace-pre-line leading-relaxed">
-                                {renderFormattedStem(q.passageOrAudioText || q.passage || '')}
+                          {isListening && (blindScripts[q.itemId] ?? true) ? (
+                            <div className="p-4 rounded-xl bg-sky-50/70 border border-dashed border-sky-300 text-center space-y-1.5">
+                              <Volume2 className="w-6 h-6 text-sky-600 mx-auto" />
+                              <p className="text-xs font-black text-slate-800">
+                                🎧 실전 듣기 모드 — 대본이 숨겨져 있습니다.
+                              </p>
+                              <div className="flex items-center justify-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSpeakQuestion(q, 1.0)}
+                                  className="px-3 py-1 rounded-lg bg-sky-600 text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  ▶ 음성 듣기
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setBlindScripts((prev) => ({ ...prev, [q.itemId]: false }))
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-bold cursor-pointer"
+                                >
+                                  👁️ 대본 보기
+                                </button>
                               </div>
-                            )}
+                            </div>
+                          ) : (
+                            <>
+                              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-900 font-semibold">
+                                {renderFormattedStem(q.questionStem || q.passage || '')}
+                              </div>
+                              {(q.passageOrAudioText || q.passage) &&
+                                (q.passageOrAudioText || q.passage) !== q.questionStem && (
+                                  <div className="p-4 rounded-xl bg-indigo-50/60 border-2 border-indigo-200/80 text-sm text-slate-900 font-medium whitespace-pre-line leading-relaxed">
+                                    {renderFormattedStem(q.passageOrAudioText || q.passage || '')}
+                                  </div>
+                                )}
+                            </>
+                          )}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

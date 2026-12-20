@@ -269,6 +269,7 @@ export default function SmartStudyViewerPage() {
 
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [showAnswerFeedback, setShowAnswerFeedback] = useState<Record<string, boolean>>({});
+  const [revealedListeningScripts, setRevealedListeningScripts] = useState<Record<string, boolean>>({});
 
   // Mini Writing Task State (Hybrid Exact + Gemini AI Semantic Grader)
   const [miniWritingInput, setMiniWritingInput] = useState<string>('');
@@ -1716,24 +1717,74 @@ export default function SmartStudyViewerPage() {
                         <span className="text-xs text-slate-500 font-semibold">{q.directionKo || q.skillNameKo}</span>
                       </div>
 
-                      {listenText && (
-                        <div className="p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 leading-relaxed font-sans whitespace-pre-line">
-                          <div className="font-bold text-slate-500 mb-1 flex items-center justify-between">
-                            <span>[대화·담화 지문 텍스트]</span>
-                            <button
-                              onClick={() => {
-                                const sentence = listenText.split('\n').find((line) => line.trim().length > 5) || listenText;
-                                openSoriTutor(sentence.replace(/^[가-힣A-Za-z0-9\[\]\s]+:\s*/, '').slice(0, 120));
-                              }}
-                              className="text-[10px] text-emerald-700 font-bold hover:underline flex items-center gap-1"
-                            >
-                              <Mic className="w-3 h-3" />
-                              <span>소리튜터로 이 대화 발음하기</span>
-                            </button>
+                      {listenText && (() => {
+                        const isScriptVisible = Boolean(revealedListeningScripts[q.itemId] || showFb);
+                        const fullSpoken = q.passageOrAudioText || q.passage || q.questionStem;
+                        return (
+                          <div className="p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 leading-relaxed font-sans space-y-2">
+                            <div className="font-bold text-slate-500 flex items-center justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                                      window.speechSynthesis.cancel();
+                                      const utter = new SpeechSynthesisUtterance(
+                                        fullSpoken.replace(/<[^>]+>/g, ' ').replace(/\[[^\]]+\]/g, ' ')
+                                      );
+                                      utter.lang = 'ko-KR';
+                                      utter.rate = 0.95;
+                                      window.speechSynthesis.speak(utter);
+                                    }
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Volume2 className="w-3.5 h-3.5" />
+                                  <span>음성 듣기</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRevealedListeningScripts((prev) => ({
+                                      ...prev,
+                                      [q.itemId]: !prev[q.itemId],
+                                    }))
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                >
+                                  {isScriptVisible ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                                  <span>{isScriptVisible ? '대본 가리기' : '대본 보기'}</span>
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const sentence = fullSpoken.split('\n').find((line) => line.trim().length > 5) || fullSpoken;
+                                  openSoriTutor(sentence.replace(/^[가-힣A-Za-z0-9\[\]\s]+:\s*/, '').slice(0, 120));
+                                }}
+                                className="text-[10px] text-emerald-700 font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                              >
+                                <Mic className="w-3 h-3" />
+                                <span>소리튜터로 발음 연습</span>
+                              </button>
+                            </div>
+                            {isScriptVisible ? (
+                              <div className="whitespace-pre-line pt-1 text-slate-800">
+                                {q.questionStem}
+                                {q.passageOrAudioText && q.passageOrAudioText !== q.questionStem && (
+                                  <div className="mt-2 p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-slate-900">
+                                    {q.passageOrAudioText}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="p-3 rounded-lg bg-slate-50 border border-dashed border-slate-300 text-center text-[11px] text-slate-500">
+                                🎧 실전 듣기 모드 (지문 기본 숨김) — 위 [음성 듣기]를 눌러 듣고 정답을 고르세요! (정답 확인 후 대본 자동 공개)
+                              </div>
+                            )}
                           </div>
-                          {listenText}
-                        </div>
-                      )}
+                        );
+                      })()}
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                         {q.options.map((opt, oIdx) => {

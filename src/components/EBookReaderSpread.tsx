@@ -496,7 +496,18 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
     const checked = Boolean(itemChecked[q.itemId]);
     const isCorrect = checked && picked === q.correctIndex;
     const customAudio = storedAudioMap[q.itemId];
-    const isBlind = Boolean(blindListeningIds[q.itemId]);
+    // Listening transcripts are hidden by default for realistic listening practice!
+    const isBlind = blindListeningIds[q.itemId] ?? true;
+    const toggleBlind = () =>
+      setBlindListeningIds((p) => ({ ...p, [q.itemId]: !(p[q.itemId] ?? true) }));
+    // Show only the instruction line (hide spoken dialogue) when blind mode is active
+    const listeningInstructionOnly = (() => {
+      const firstBlock = (q.questionStem || '').split(/\n\s*\n/)[0]?.trim() || '';
+      if (/^(?:남자|여자|민수|수진|직원)\s*[:：]/.test(firstBlock)) {
+        return '다음을 듣고 알맞은 답을 고르십시오.';
+      }
+      return firstBlock || '다음을 듣고 알맞은 답을 고르십시오.';
+    })();
 
     return (
       <div
@@ -527,13 +538,11 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                 <div className="flex items-center justify-end">
                   <button
                     type="button"
-                    onClick={() =>
-                      setBlindListeningIds((p) => ({ ...p, [q.itemId]: !p[q.itemId] }))
-                    }
+                    onClick={toggleBlind}
                     className="text-[11px] font-bold text-sky-800 flex items-center gap-1 cursor-pointer"
                   >
                     {isBlind ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                    <span>{isBlind ? '대본 보기' : '대본 가리기 (실전 모드)'}</span>
+                    <span>{isBlind ? '대본 보기' : '대본 가리기'}</span>
                   </button>
                 </div>
               </div>
@@ -566,13 +575,11 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    setBlindListeningIds((p) => ({ ...p, [q.itemId]: !p[q.itemId] }))
-                  }
+                  onClick={toggleBlind}
                   className="text-[11px] font-bold text-sky-800 flex items-center gap-1 cursor-pointer"
                 >
                   {isBlind ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                  <span>{isBlind ? '대본 펼치기' : '대본 가리기'}</span>
+                  <span>{isBlind ? '대본 보기' : '대본 가리기'}</span>
                 </button>
               </div>
             )}
@@ -582,9 +589,9 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
         {/* Stem + Passage / Text Message Box */}
         {isListeningItem && isBlind && !checked ? (
           <div className="space-y-2">
-            <p className="text-xs font-bold text-slate-800">{q.questionStem}</p>
+            <p className="text-xs font-bold text-slate-800">{listeningInstructionOnly}</p>
             <div className="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-[11px] text-slate-500">
-              🎧 실전 듣기 모드 — 음성을 듣고 아래 보기에서 정답을 고르세요! (채점 후 대본 자동 공개)
+              🎧 실전 듣기 모드 (기본 숨김) — 음성을 듣고 아래 보기에서 정답을 고르세요! (채점 후 대본 자동 공개)
             </div>
           </div>
         ) : (
