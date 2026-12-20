@@ -71,7 +71,7 @@ export const TOPIK_PREP_RICH_CONTENT: Record<string, PrepChapterRichContent> = {
     expandedDialogueTitle: '확장 실전 대화: 주말 영화 약속 정하기',
     expandedDialogue: [
       { speaker: '남자', line: '수진 씨, 이번 토요일 오후에 시간 있어요? 같이 영화 볼까요?' },
-      { speaker: '여자', line: '좋아요! 토요일 오후 2시는 어때요? 오전에는 한국어 수업이 있어요.' },
+      { speaker: '여자', line: '좋아요! 토요일 오후 2시는 어때요? 오전에는 아르바이트가 있어요.' },
       { speaker: '남자', line: '그럼 2시에 학교 앞 카페에서 만납시다. 커피를 마시고 극장에 가요.' },
       { speaker: '여자', line: '네, 알겠어요. 늦지 않게 2시 전에 도착할게요!' },
     ],
@@ -480,7 +480,7 @@ export const TOPIK_PREP_RICH_CONTENT: Record<string, PrepChapterRichContent> = {
     sceneGradient: 'from-sky-500 to-indigo-600',
     expandedDialogueTitle: '확장 실전 대화: 일기예보와 주말 등산 준비',
     expandedDialogue: [
-      { speaker: '남자', line: '유미 씨, 내일 산에 갈 건데 일기예보 봤어요?' },
+      { speaker: '남자', line: '마리아 씨, 내일 산에 갈 건데 일기예보 봤어요?' },
       { speaker: '여자', line: '네, 방금 봤어요. 오전에는 맑은데 오후부터 구름이 많아지고 비가 올 것 같대요.' },
       { speaker: '남자', line: '아, 그리고 산 위는 바람이 불어서 더 추워질 것 같아요.' },
       { speaker: '여자', line: '맞아요. 감기에 걸리지 않게 두꺼운 옷하고 작은 우산을 꼭 챙깁시다.' },
@@ -562,7 +562,7 @@ export const TOPIK_PREP_RICH_CONTENT: Record<string, PrepChapterRichContent> = {
     sceneGradient: 'from-amber-500 to-orange-600',
     expandedDialogueTitle: '확장 실전 대화: 집들이 초대와 한국 선물 문화',
     expandedDialogue: [
-      { speaker: '남자', line: '지혜 씨, 이번 토요일에 친구 집들이에 가는데 뭘 사 가면 좋을까요?' },
+      { speaker: '남자', line: '수진 씨, 이번 토요일에 친구 집들이에 가는데 뭘 사 가면 좋을까요?' },
       { speaker: '여자', line: '한국에서는 보통 휴지나 세제를 선물해요. 일이 술술 잘 풀리라는 뜻이 있거든요.' },
       { speaker: '남자', line: '오, 재미있는 문화네요! 그럼 예쁜 세제 세트를 사서 드릴게요.' },
       { speaker: '여자', line: '참, 친구 부모님도 계신다고 했으니까 꼭 정중하게 인사드리세요!' },
@@ -727,7 +727,7 @@ export const TOPIK_PREP_RICH_CONTENT: Record<string, PrepChapterRichContent> = {
     sceneGradient: 'from-indigo-500 to-violet-600',
     expandedDialogueTitle: '확장 실전 대화: 수업 변경 공지와 과제 전달',
     expandedDialogue: [
-      { speaker: '여자', line: '민호 씨, 방금 교수님께서 보내신 문자 봤어요? 내일 수업 장소가 바뀌었대요.' },
+      { speaker: '여자', line: '마이클 씨, 방금 교수님께서 보내신 문자 봤어요? 내일 수업 장소가 바뀌었대요.' },
       { speaker: '남자', line: '정말요? 원래 301호였는데 어디로 바뀌었다고 해요?' },
       { speaker: '여자', line: '301호에서 에어컨 수리를 해서 405호로 옮겼다고 해요. 그리고 발표 과제도 다음 주까지 제출하래요.' },
       { speaker: '남자', line: '아, 알려 줘서 정말 고마워요! 하마터면 내일 301호로 갈 뻔했네요.' },
@@ -891,7 +891,7 @@ export const TOPIK_PREP_RICH_CONTENT: Record<string, PrepChapterRichContent> = {
     sceneGradient: 'from-violet-600 to-purple-700',
     expandedDialogueTitle: '확장 실전 대화: 한국의 명절(설날과 추석) 이야기',
     expandedDialogue: [
-      { speaker: '남자', line: '수아 씨, 다음 주가 추석인데 한국 사람들은 추석에 보통 뭘 해요?' },
+      { speaker: '남자', line: '수진 씨, 다음 주가 추석인데 한국 사람들은 추석에 보통 뭘 해요?' },
       { speaker: '여자', line: '오랜만에 고향에 내려가서 가족들이 모두 모여 송편을 만들고 보름달을 보며 소원을 빌어요.' },
       { speaker: '남자', line: '설날하고 비슷한 점도 있네요! 설날에는 떡국을 먹는다고 들었어요.' },
       { speaker: '여자', line: '맞아요. 설날에는 한복을 입고 어른들께 세배를 드린 뒤에 떡국을 먹으면서 한 살을 더 먹는다고 생각해요.' },
