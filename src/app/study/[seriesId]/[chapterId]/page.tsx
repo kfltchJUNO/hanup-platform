@@ -270,11 +270,82 @@ export default function SmartStudyViewerPage() {
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [showAnswerFeedback, setShowAnswerFeedback] = useState<Record<string, boolean>>({});
 
-  // Mini Writing Task State
+  // Mini Writing Task State (Hybrid Exact + Gemini AI Semantic Grader)
   const [miniWritingInput, setMiniWritingInput] = useState<string>('');
   const [miniWritingChecked, setMiniWritingChecked] = useState<boolean>(false);
-  const [miniWritingFeedback, setMiniWritingFeedback] = useState<{ isCorrect: boolean; text: string } | null>(null);
+  const [isCheckingMiniWriting, setIsCheckingMiniWriting] = useState<boolean>(false);
+  const [miniWritingFeedback, setMiniWritingFeedback] = useState<{
+    isCorrect: boolean;
+    verdict?: 'correct' | 'partial' | 'incorrect';
+    source?: string;
+    suggestedBetterForm?: string;
+    text: string;
+  } | null>(null);
   const [hasCompletedChapter2, setHasCompletedChapter2] = useState<boolean>(false);
+
+  const evaluateMiniWritingWithAi = async (taskConfig: {
+    situation: string;
+    sentenceBefore: string;
+    sentenceAfter: string;
+    title: string;
+    acceptedKeywords: string[];
+    correctFeedback: string;
+    hintFeedback: string;
+    onCorrect?: () => void;
+  }) => {
+    const answer = miniWritingInput.trim();
+    if (!answer) return;
+    setIsCheckingMiniWriting(true);
+    setMiniWritingChecked(false);
+    try {
+      const res = await fetch('/api/ai/check-sentence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          situation: taskConfig.situation,
+          sentenceBefore: taskConfig.sentenceBefore,
+          sentenceAfter: taskConfig.sentenceAfter,
+          targetTitle: taskConfig.title,
+          acceptedKeywords: taskConfig.acceptedKeywords,
+          correctFeedback: taskConfig.correctFeedback,
+          hintFeedback: taskConfig.hintFeedback,
+          studentAnswer: answer,
+          lang,
+        }),
+      });
+      const data = await res.json();
+      const verdict = (data?.verdict || 'incorrect') as 'correct' | 'partial' | 'incorrect';
+      const isOk = verdict === 'correct';
+      setMiniWritingChecked(true);
+      setMiniWritingFeedback({
+        isCorrect: isOk,
+        verdict,
+        source: data?.source,
+        suggestedBetterForm: data?.suggestedBetterForm,
+        text: data?.feedbackKo || (isOk ? taskConfig.correctFeedback : taskConfig.hintFeedback),
+      });
+      if (isOk && taskConfig.onCorrect) {
+        taskConfig.onCorrect();
+      }
+    } catch {
+      const trimmed = answer.replace(/[?.!]/g, '');
+      const isOk = taskConfig.acceptedKeywords.some((kw) => {
+        const cleanKw = kw.replace(/[?.!]/g, '');
+        return trimmed === cleanKw || trimmed.includes(cleanKw);
+      });
+      setMiniWritingChecked(true);
+      setMiniWritingFeedback({
+        isCorrect: isOk,
+        verdict: isOk ? 'correct' : 'incorrect',
+        text: isOk ? taskConfig.correctFeedback : taskConfig.hintFeedback,
+      });
+      if (isOk && taskConfig.onCorrect) {
+        taskConfig.onCorrect();
+      }
+    } finally {
+      setIsCheckingMiniWriting(false);
+    }
+  };
 
   // Tab 1: Vocab Popover Modal State
   const [activeVocab, setActiveVocab] = useState<VocabAnnotation | null>(null);
@@ -1842,27 +1913,27 @@ export default function SmartStudyViewerPage() {
                     className="flex-1 w-full px-4 py-3 rounded-2xl border-2 border-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold text-slate-900"
                   />
                   <button
-                    onClick={() => {
-                      const trimmed = miniWritingInput.trim().replace(/[?.!]/g, '');
-                      setMiniWritingChecked(true);
-                      const isOk = activeMiniTask.acceptedKeywords.some((kw) => {
-                        const cleanKw = kw.replace(/[?.!]/g, '');
-                        return trimmed === cleanKw || trimmed.includes(cleanKw);
-                      });
-                      setMiniWritingFeedback({
-                        isCorrect: isOk,
-                        text: isOk ? activeMiniTask.correctFeedback : activeMiniTask.hintFeedback,
-                      });
-                      if (isOk) {
-                        if (chapterId === 'ch_prep_02') {
-                          setHasCompletedChapter2(true);
-                        }
-                        markChapterCompleted(seriesId, chapterId);
-                      }
-                    }}
-                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-md transition-all hover:scale-105 whitespace-nowrap"
+                    disabled={isCheckingMiniWriting}
+                    onClick={() =>
+                      evaluateMiniWritingWithAi({
+                        situation: activeMiniTask.situation,
+                        sentenceBefore: activeMiniTask.sentenceBefore,
+                        sentenceAfter: activeMiniTask.sentenceAfter,
+                        title: activeMiniTask.title,
+                        acceptedKeywords: activeMiniTask.acceptedKeywords,
+                        correctFeedback: activeMiniTask.correctFeedback,
+                        hintFeedback: activeMiniTask.hintFeedback,
+                        onCorrect: () => {
+                          if (chapterId === 'ch_prep_02') {
+                            setHasCompletedChapter2(true);
+                          }
+                          markChapterCompleted(seriesId, chapterId);
+                        },
+                      })
+                    }
+                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-black text-xs shadow-md transition-all hover:scale-105 whitespace-nowrap cursor-pointer"
                   >
-                    미니 쓰기 채점하기
+                    {isCheckingMiniWriting ? '✨ AI 채점 중...' : '✨ AI 미니 쓰기 채점하기'}
                   </button>
                 </div>
 
@@ -1965,24 +2036,22 @@ export default function SmartStudyViewerPage() {
                     className="flex-1 w-full px-4 py-3 rounded-2xl border-2 border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-slate-900"
                   />
                   <button
-                    onClick={() => {
-                      const trimmed = miniWritingInput.trim().replace(/[?.!]/g, '');
-                      setMiniWritingChecked(true);
-                      const isOk = activeChalTask.acceptedKeywords.some((kw) => {
-                        const cleanKw = kw.replace(/[?.!]/g, '');
-                        return trimmed === cleanKw || trimmed.includes(cleanKw);
-                      });
-                      setMiniWritingFeedback({
-                        isCorrect: isOk,
-                        text: isOk ? activeChalTask.correctFeedback : activeChalTask.hintFeedback,
-                      });
-                      if (isOk) {
-                        markChapterCompleted(seriesId, chapterId);
-                      }
-                    }}
-                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs shadow-md transition-all hover:scale-105 whitespace-nowrap"
+                    disabled={isCheckingMiniWriting}
+                    onClick={() =>
+                      evaluateMiniWritingWithAi({
+                        situation: activeChalTask.situation,
+                        sentenceBefore: activeChalTask.sentenceBefore,
+                        sentenceAfter: activeChalTask.sentenceAfter,
+                        title: activeChalTask.title,
+                        acceptedKeywords: activeChalTask.acceptedKeywords,
+                        correctFeedback: activeChalTask.correctFeedback,
+                        hintFeedback: activeChalTask.hintFeedback,
+                        onCorrect: () => markChapterCompleted(seriesId, chapterId),
+                      })
+                    }
+                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-black text-xs shadow-md transition-all hover:scale-105 whitespace-nowrap cursor-pointer"
                   >
-                    51·52·53번 즉시 채점
+                    {isCheckingMiniWriting ? '✨ AI 채점 중...' : '✨ 51·52·53번 AI 채점'}
                   </button>
                 </div>
 
@@ -2066,24 +2135,22 @@ export default function SmartStudyViewerPage() {
                     className="flex-1 w-full px-4 py-3 rounded-2xl border-2 border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold text-slate-900"
                   />
                   <button
-                    onClick={() => {
-                      const trimmed = miniWritingInput.trim().replace(/[?.!]/g, '');
-                      setMiniWritingChecked(true);
-                      const isOk = activeMasterDrill.acceptedKeywords.some((kw) => {
-                        const cleanKw = kw.replace(/[?.!]/g, '');
-                        return trimmed === cleanKw || trimmed.includes(cleanKw);
-                      });
-                      setMiniWritingFeedback({
-                        isCorrect: isOk,
-                        text: isOk ? activeMasterDrill.correctFeedback : activeMasterDrill.hintFeedback,
-                      });
-                      if (isOk) {
-                        markChapterCompleted(seriesId, chapterId);
-                      }
-                    }}
-                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-md transition-all hover:scale-105 whitespace-nowrap"
+                    disabled={isCheckingMiniWriting}
+                    onClick={() =>
+                      evaluateMiniWritingWithAi({
+                        situation: activeMasterDrill.awkwardL1Sentence,
+                        sentenceBefore: activeMasterDrill.sentenceBefore,
+                        sentenceAfter: activeMasterDrill.sentenceAfter,
+                        title: activeMasterDrill.title,
+                        acceptedKeywords: activeMasterDrill.acceptedKeywords,
+                        correctFeedback: activeMasterDrill.correctFeedback,
+                        hintFeedback: activeMasterDrill.hintFeedback,
+                        onCorrect: () => markChapterCompleted(seriesId, chapterId),
+                      })
+                    }
+                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-black text-xs shadow-md transition-all hover:scale-105 whitespace-nowrap cursor-pointer"
                   >
-                    6급 논술 문장 채점
+                    {isCheckingMiniWriting ? '✨ AI 채점 중...' : '✨ 6급 논술 문장 AI 채점'}
                   </button>
                 </div>
 

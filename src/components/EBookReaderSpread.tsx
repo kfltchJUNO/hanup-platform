@@ -129,7 +129,11 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
   const [drillPicks, setDrillPicks] = useState<Record<string, number>>({});
   const [drillChecked, setDrillChecked] = useState<Record<string, boolean>>({});
   const [miniInput, setMiniInput] = useState<string>('');
-  const [miniResult, setMiniResult] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [miniResult, setMiniResult] = useState<'idle' | 'correct' | 'partial' | 'wrong'>('idle');
+  const [miniFeedbackText, setMiniFeedbackText] = useState<string>('');
+  const [miniSuggestedForm, setMiniSuggestedForm] = useState<string>('');
+  const [miniSource, setMiniSource] = useState<'exact_match' | 'ai_semantic' | 'fallback_keyword' | null>(null);
+  const [isCheckingMini, setIsCheckingMini] = useState<boolean>(false);
 
   // Spread 3: Target Listening & Reading Item states
   const [itemPicks, setItemPicks] = useState<Record<string, number>>({});
@@ -385,13 +389,52 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
   const canGoPrev = activeSpread > 0 || (hasPrevChapter && Boolean(onPrevChapter));
   const canGoNext = activeSpread < totalSpreads - 1 || (hasNextChapter && Boolean(onNextChapter));
 
-  const checkMiniWriting = () => {
-    if (!prepMiniTask || !miniInput.trim()) return;
+  const checkMiniWriting = async () => {
+    if (!prepMiniTask || !miniInput.trim() || isCheckingMini) return;
+    setIsCheckingMini(true);
+    setMiniResult('idle');
+    setMiniFeedbackText('');
+    setMiniSuggestedForm('');
+    setMiniSource(null);
+
+    try {
+      const res = await fetch('/api/ai/check-sentence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          situation: prepMiniTask.situation,
+          sentenceBefore: prepMiniTask.sentenceBefore,
+          sentenceAfter: prepMiniTask.sentenceAfter,
+          targetTitle: prepMiniTask.title,
+          acceptedKeywords: prepMiniTask.acceptedKeywords,
+          correctFeedback: prepMiniTask.correctFeedback,
+          hintFeedback: prepMiniTask.hintFeedback,
+          studentAnswer: miniInput.trim(),
+          lang,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.success) {
+        const verdict = data.verdict as 'correct' | 'partial' | 'incorrect';
+        setMiniResult(verdict === 'incorrect' ? 'wrong' : verdict);
+        setMiniFeedbackText(data.feedbackKo || '');
+        setMiniSuggestedForm(data.suggestedBetterForm || '');
+        setMiniSource(data.source || 'ai_semantic');
+        return;
+      }
+    } catch {
+      // fallback below
+    } finally {
+      setIsCheckingMini(false);
+    }
+
     const normalized = miniInput.trim().replace(/\s+/g, '');
     const isHit = prepMiniTask.acceptedKeywords.some((kw) =>
       normalized.includes(kw.replace(/\s+/g, ''))
     );
     setMiniResult(isHit ? 'correct' : 'wrong');
+    setMiniFeedbackText(isHit ? prepMiniTask.correctFeedback : prepMiniTask.hintFeedback);
+    setMiniSource('fallback_keyword');
   };
 
   const renderSpreadLockOverlay = (sectionName: string) => (
@@ -1321,12 +1364,15 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                           );
                         })}
 
-                        {/* Mini Writing Completion Task */}
+                        {/* Mini Writing Completion Task (Hybrid AI Semantic Grader) */}
                         {prepMiniTask && (
                           <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 text-slate-900 space-y-2.5">
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
                               <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-600 text-white">
                                 연습 4 · 직접 써보기 (문장 완성)
+                              </span>
+                              <span className="text-[10px] font-bold text-indigo-700 flex items-center gap-1">
+                                <Sparkles className="w-3 h-3" /> AI 유연 채점 지원 (문맥에 맞으면 정답 인정)
                               </span>
                             </div>
                             <p className="text-[11px] text-indigo-800 font-bold">{prepMiniTask.situation}</p>
@@ -1343,29 +1389,60 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                                   setMiniInput(e.target.value);
                                   setMiniResult('idle');
                                 }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    void checkMiniWriting();
+                                  }
+                                }}
                                 placeholder={prepMiniTask.placeholder}
                                 className="flex-1 px-3 py-2 text-xs rounded-xl border border-indigo-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                               />
                               <button
                                 type="button"
-                                onClick={checkMiniWriting}
-                                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shrink-0 cursor-pointer"
+                                disabled={isCheckingMini || !miniInput.trim()}
+                                onClick={() => void checkMiniWriting()}
+                                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-black shrink-0 cursor-pointer"
                               >
-                                채점
+                                {isCheckingMini ? 'AI 채점 중...' : 'AI 채점'}
                               </button>
                             </div>
                             {miniResult !== 'idle' && (
-                              <p
-                                className={`text-[11px] p-2 rounded-lg font-bold ${
+                              <div
+                                className={`text-[11px] p-3 rounded-xl space-y-1.5 border ${
                                   miniResult === 'correct'
-                                    ? 'bg-emerald-100 text-emerald-900'
-                                    : 'bg-amber-100 text-amber-950'
+                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                                    : miniResult === 'partial'
+                                      ? 'bg-amber-50 border-amber-300 text-amber-950'
+                                      : 'bg-rose-50 border-rose-200 text-rose-950'
                                 }`}
                               >
-                                {miniResult === 'correct'
-                                  ? prepMiniTask.correctFeedback
-                                  : prepMiniTask.hintFeedback}
-                              </p>
+                                <div className="flex items-center justify-between gap-2 flex-wrap font-black">
+                                  <span>
+                                    {miniResult === 'correct'
+                                      ? '✅ 정답입니다!'
+                                      : miniResult === 'partial'
+                                        ? '🟡 의미는 좋아요! 조금만 고쳐 볼까요?'
+                                        : '💡 다시 한번 생각해 보세요!'}
+                                  </span>
+                                  {miniResult === 'correct' && miniSource === 'ai_semantic' && (
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">
+                                      ✨ AI 의미·문법 정답 인정
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="leading-relaxed font-medium">
+                                  {miniFeedbackText ||
+                                    (miniResult === 'correct'
+                                      ? prepMiniTask.correctFeedback
+                                      : prepMiniTask.hintFeedback)}
+                                </p>
+                                {miniSuggestedForm && miniResult !== 'correct' && (
+                                  <p className="text-[10px] font-bold opacity-80">
+                                    추천 표현: {miniSuggestedForm}
+                                  </p>
+                                )}
+                              </div>
                             )}
                           </div>
                         )}
