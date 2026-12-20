@@ -958,9 +958,23 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                             <img
                               src={customSceneImage.imageDataUrl}
                               alt={customSceneImage.captionKo || chapterTitle}
-                              className="w-full h-full object-cover"
+                              className={`w-full h-full object-cover ${
+                                customSceneImage.focalPoint === 'top'
+                                  ? 'object-top'
+                                  : customSceneImage.focalPoint === 'bottom'
+                                    ? 'object-bottom'
+                                    : 'object-center'
+                              }`}
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                            {customSceneImage.captionGradient !== 'none' && (
+                              <div
+                                className={`absolute inset-0 ${
+                                  customSceneImage.captionGradient === 'strong'
+                                    ? 'bg-gradient-to-t from-black/85 via-black/35 to-transparent'
+                                    : 'bg-gradient-to-t from-black/65 via-black/15 to-transparent'
+                                }`}
+                              />
+                            )}
                             <div className="absolute bottom-2.5 left-3 right-3 text-white flex items-center justify-between gap-2">
                               <span className="text-[11px] font-bold leading-snug drop-shadow">
                                 {prepRichContent?.sceneEmoji ? `${prepRichContent.sceneEmoji} ` : '📸 '}

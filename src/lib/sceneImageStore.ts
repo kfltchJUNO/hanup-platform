@@ -14,6 +14,8 @@ export interface StoredSceneImage {
   captionKo: string;
   promptUsed: string;
   castIds: string[];
+  focalPoint?: 'top' | 'center' | 'bottom';
+  captionGradient?: 'none' | 'soft' | 'strong';
   updatedAt: string;
 }
 

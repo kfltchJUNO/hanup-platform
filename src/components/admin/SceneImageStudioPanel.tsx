@@ -243,6 +243,22 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
     }
   };
 
+  const handleUpdateLayoutOption = async (
+    patch: Partial<Pick<StoredSceneImage, 'focalPoint' | 'captionGradient'>>
+  ) => {
+    if (!storedImage) return;
+    const updated: StoredSceneImage = {
+      ...storedImage,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    const res = await saveSceneImageAsync(updated);
+    if (res.ok) {
+      setStoredImage(updated);
+      setStatusMessage({ text: '✅ 사진 구도·캡션 스타일을 전자책에 즉시 반영했습니다!' });
+    }
+  };
+
   const handleSaveCaptionOnly = async () => {
     if (!storedImage) return;
     const updated: StoredSceneImage = {
@@ -576,13 +592,85 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
                 <img
                   src={storedImage.imageDataUrl}
                   alt={captionKo || chapterTitle}
-                  className="w-full h-full object-cover"
+                  className={`w-full h-full object-cover ${
+                    storedImage.focalPoint === 'top'
+                      ? 'object-top'
+                      : storedImage.focalPoint === 'bottom'
+                        ? 'object-bottom'
+                        : 'object-center'
+                  }`}
                 />
+                {storedImage.captionGradient !== 'none' && (
+                  <div
+                    className={`absolute inset-0 ${
+                      storedImage.captionGradient === 'strong'
+                        ? 'bg-gradient-to-t from-black/85 via-black/35 to-transparent'
+                        : 'bg-gradient-to-t from-black/65 via-black/15 to-transparent'
+                    }`}
+                  />
+                )}
                 <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-emerald-600/95 text-white text-[10px] font-black shadow">
                   ✅ 전자책 1쪽 반영 중
                 </div>
-                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3 text-white text-xs font-bold">
+                <div className="absolute bottom-0 inset-x-0 p-3 text-white text-xs font-bold drop-shadow">
                   {captionKo}
+                </div>
+              </div>
+
+              {/* Editorial Layout Controls: Focal Point + Caption Readability Gradient */}
+              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px]">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-black text-slate-700">📐 사진 구도 초점:</span>
+                  {(
+                    [
+                      { id: 'top', label: '상단 (얼굴 위주)' },
+                      { id: 'center', label: '중앙 (기본)' },
+                      { id: 'bottom', label: '하단' },
+                    ] as const
+                  ).map((fp) => {
+                    const active = (storedImage.focalPoint || 'center') === fp.id;
+                    return (
+                      <button
+                        key={fp.id}
+                        type="button"
+                        onClick={() => void handleUpdateLayoutOption({ focalPoint: fp.id })}
+                        className={`px-2 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                          active
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {fp.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-black text-slate-700">🎨 캡션 가독성 그라데이션:</span>
+                  {(
+                    [
+                      { id: 'none', label: '없음' },
+                      { id: 'soft', label: '은은하게' },
+                      { id: 'strong', label: '진하게' },
+                    ] as const
+                  ).map((cg) => {
+                    const active = (storedImage.captionGradient || 'soft') === cg.id;
+                    return (
+                      <button
+                        key={cg.id}
+                        type="button"
+                        onClick={() => void handleUpdateLayoutOption({ captionGradient: cg.id })}
+                        className={`px-2 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                          active
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {cg.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
