@@ -43,6 +43,7 @@ import { injectZeroWidthWatermark } from '../lib/security';
 import { PrepChapterRichContent } from '../mock/topikPrepRichContent';
 import { PrepMiniWritingTask } from '../mock/topikPrepData';
 import { getStoredAudioTrack, StoredAudioTrack } from '../lib/audioStore';
+import { extractDialogueUnitsFromPassage } from '../lib/dialogueParser';
 
 export type PaperTheme = 'cream' | 'white' | 'sepia';
 export type BookViewMode = 'spread' | 'single';
@@ -148,12 +149,26 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
     setSpeakingKey(null);
   }, [currentBlock.blockId, currentBlock.vocabAnnotations]);
 
-  // Load any Admin-generated custom listening audio tracks
+  const passageDialogueUnits = currentBlock.chapterId
+    ? extractDialogueUnitsFromPassage(currentBlock.chapterId, currentBlock.koContent)
+    : [];
+
+  // Load any Admin-generated custom listening audio tracks (per-situation dialogues + expanded dialogue + items)
   useEffect(() => {
     const refreshAudio = () => {
       const map: Record<string, StoredAudioTrack | null> = {};
       if (currentBlock.chapterId) {
         map[currentBlock.chapterId] = getStoredAudioTrack(currentBlock.chapterId);
+        map[`${currentBlock.chapterId}_dialogue`] = getStoredAudioTrack(
+          `${currentBlock.chapterId}_dialogue`
+        );
+        const units = extractDialogueUnitsFromPassage(
+          currentBlock.chapterId,
+          currentBlock.koContent
+        );
+        units.forEach((u) => {
+          map[u.unitKey] = getStoredAudioTrack(u.unitKey);
+        });
       }
       chapterItems.forEach((it) => {
         map[it.itemId] = getStoredAudioTrack(it.itemId);
@@ -163,7 +178,7 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
     refreshAudio();
     window.addEventListener('hanup-audio-updated', refreshAudio);
     return () => window.removeEventListener('hanup-audio-updated', refreshAudio);
-  }, [currentBlock.chapterId, chapterItems]);
+  }, [currentBlock.chapterId, currentBlock.koContent, chapterItems]);
 
   // Page flip handler (turns internal book pages first, then chapters)
   const handleTurnPrev = () => {
@@ -817,20 +832,47 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                       </div>
                     )}
 
-                    {/* Admin-Generated Chapter Audio Player (if attached) */}
-                    {currentBlock.chapterId && storedAudioMap[currentBlock.chapterId]?.audioUrl && (
-                      <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1 font-sans">
-                        <div className="text-[11px] font-black text-sky-900 flex items-center gap-1.5">
-                          <Headphones className="w-3.5 h-3.5" />
-                          <span>🎙️ 스튜디오 본문 낭독 음원</span>
-                        </div>
-                        <audio
-                          controls
-                          src={storedAudioMap[currentBlock.chapterId]!.audioUrl}
-                          className="w-full h-9"
-                        />
+                    {/* Admin-Generated Per-Situation Dialogue Audio Players (대화 1, 대화 2 분리 재생!) */}
+                    {passageDialogueUnits.some((u) => storedAudioMap[u.unitKey]?.audioUrl) && (
+                      <div className="space-y-2 font-sans">
+                        {passageDialogueUnits.map((unit) => {
+                          const track = storedAudioMap[unit.unitKey];
+                          if (!track?.audioUrl) return null;
+                          return (
+                            <div
+                              key={unit.unitKey}
+                              className="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1.5"
+                            >
+                              <div className="text-[11px] font-black text-sky-900 flex items-center gap-1.5">
+                                <Headphones className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                                <span className="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px]">
+                                  {unit.badge}
+                                </span>
+                                <span className="truncate">{unit.title}</span>
+                              </div>
+                              <audio controls src={track.audioUrl} className="w-full h-9" />
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
+
+                    {/* Legacy whole-chapter audio fallback (only if attached directly to chapterId) */}
+                    {currentBlock.chapterId &&
+                      storedAudioMap[currentBlock.chapterId]?.audioUrl &&
+                      !passageDialogueUnits.some((u) => storedAudioMap[u.unitKey]?.audioUrl) && (
+                        <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1 font-sans">
+                          <div className="text-[11px] font-black text-sky-900 flex items-center gap-1.5">
+                            <Headphones className="w-3.5 h-3.5" />
+                            <span>🎙️ 스튜디오 본문 낭독 음원</span>
+                          </div>
+                          <audio
+                            controls
+                            src={storedAudioMap[currentBlock.chapterId]!.audioUrl}
+                            className="w-full h-9"
+                          />
+                        </div>
+                      )}
 
                     {/* Core Passage */}
                     <div className={`${fontSizeClass} ${fontFamClass} space-y-4`}>
@@ -888,21 +930,32 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                             <Headphones className="w-3.5 h-3.5 text-indigo-600" />
                             <span>{prepRichContent.expandedDialogueTitle}</span>
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              speakText(
-                                prepRichContent.expandedDialogue.map((d) => d.line).join(' '),
-                                'expanded_dialogue',
-                                playbackSpeed
-                              )
-                            }
-                            className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                          >
-                            <Volume2 className="w-3 h-3" />
-                            <span>{speakingKey === 'expanded_dialogue' ? '정지' : '대화 듣기'}</span>
-                          </button>
+                          {!storedAudioMap[`${currentBlock.chapterId}_dialogue`]?.audioUrl && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speakText(
+                                  prepRichContent.expandedDialogue.map((d) => d.line).join(' '),
+                                  'expanded_dialogue',
+                                  playbackSpeed
+                                )
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                            >
+                              <Volume2 className="w-3 h-3" />
+                              <span>{speakingKey === 'expanded_dialogue' ? '정지' : '대화 듣기'}</span>
+                            </button>
+                          )}
                         </div>
+
+                        {currentBlock.chapterId &&
+                          storedAudioMap[`${currentBlock.chapterId}_dialogue`]?.audioUrl && (
+                            <audio
+                              controls
+                              src={storedAudioMap[`${currentBlock.chapterId}_dialogue`]!.audioUrl}
+                              className="w-full h-9"
+                            />
+                          )}
 
                         <div className="space-y-2">
                           {prepRichContent.expandedDialogue.map((turn, idx) => (

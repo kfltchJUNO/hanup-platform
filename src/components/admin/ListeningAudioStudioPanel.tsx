@@ -19,6 +19,7 @@ import {
   Play,
   Users,
   FileText,
+  Scissors,
 } from 'lucide-react';
 import { ItemBankQuestion } from '../../types/hanup';
 import { TOPIK_PREP_RICH_CONTENT } from '../../mock/topikPrepRichContent';
@@ -35,6 +36,12 @@ import {
   DEFAULT_MALE_VOICE_ID,
   getVoiceById,
 } from '../../lib/elevenLabsVoices';
+import {
+  extractDialogueUnitsFromPassage,
+  extractLinesFromListeningItem,
+  parseCleanSpokenLines,
+  ParsedSpokenLine,
+} from '../../lib/dialogueParser';
 
 interface ListeningAudioStudioPanelProps {
   seriesId: string;
@@ -48,12 +55,13 @@ interface AudioTargetOption {
   key: string;
   label: string;
   badge: string;
-  defaultScript: string;
-  defaultVoiceMode: 'female' | 'male' | 'dialogue';
+  category: 'passage_dialogue' | 'expanded_dialogue' | 'listening_item';
+  defaultLines: ParsedSpokenLine[];
 }
 
 interface ScriptLineRow {
   id: string;
+  speakerName: string; // e.g. '민수', '수진', '마이클', '여자', '남자'
   voiceId: string;
   emotionTag: string; // 'auto' | 'none' | '[warmly]' | ...
   text: string;
@@ -91,56 +99,32 @@ function stripTags(text: string): string {
   return text.replace(/\[[a-zA-Z0-9,\s_-]{2,32}\]\s*/g, '').trim();
 }
 
-function parseScriptIntoRows(
-  rawScript: string,
-  defaultFemaleId: string,
-  defaultMaleId: string,
-  defaultMode: 'female' | 'male' | 'dialogue'
-): ScriptLineRow[] {
-  const rawLines = rawScript
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !/^─+$/.test(l));
-
-  if (rawLines.length === 0) {
+function parsedLinesToRows(lines: ParsedSpokenLine[]): ScriptLineRow[] {
+  if (lines.length === 0) {
     return [
       {
         id: `line_${Date.now()}_0`,
-        voiceId: defaultMode === 'male' ? defaultMaleId : defaultFemaleId,
+        speakerName: '여자',
+        voiceId: DEFAULT_FEMALE_VOICE_ID,
         emotionTag: 'auto',
         text: '',
       },
     ];
   }
-
-  return rawLines.map((line, idx) => {
-    const fMatch = line.match(/^(?:여자|여|여성|가)\s*[:：]\s*(.+)$/);
-    const mMatch = line.match(/^(?:남자|남|남성|나)\s*[:：]\s*(.+)$/);
-
-    let voiceId = defaultMode === 'male' ? defaultMaleId : defaultFemaleId;
-    let body = line;
-
-    if (fMatch && fMatch[1]) {
-      voiceId = defaultFemaleId;
-      body = fMatch[1].trim();
-    } else if (mMatch && mMatch[1]) {
-      voiceId = defaultMaleId;
-      body = mMatch[1].trim();
-    }
-
-    // Extract leading [tag] if already present
+  return lines.map((l, idx) => {
     let emotionTag = 'auto';
-    const tagMatch = body.match(/^(\[[a-zA-Z,\s_-]+\])\s*(.+)$/);
+    let cleanText = l.text.trim();
+    const tagMatch = cleanText.match(/^(\[[a-zA-Z,\s_-]+\])\s*(.+)$/);
     if (tagMatch) {
       emotionTag = tagMatch[1];
-      body = tagMatch[2].trim();
+      cleanText = tagMatch[2].trim();
     }
-
     return {
       id: `line_${idx}_${Math.random().toString(36).slice(2, 6)}`,
-      voiceId,
+      speakerName: l.speakerName || (l.genderHint === 'male' ? '남자' : '여자'),
+      voiceId: l.suggestedVoiceId,
       emotionTag,
-      text: body,
+      text: cleanText,
     };
   });
 }
@@ -149,30 +133,29 @@ function serializeRowsToScript(rows: ScriptLineRow[]): string {
   return rows
     .filter((r) => r.text.trim().length > 0)
     .map((r) => {
-      const v = getVoiceById(r.voiceId);
-      const speakerPrefix = v?.gender === 'male' ? '남자' : '여자';
+      const spk = r.speakerName?.trim() || (getVoiceById(r.voiceId)?.gender === 'male' ? '남자' : '여자');
       const tagPrefix =
         r.emotionTag && r.emotionTag !== 'auto' && r.emotionTag !== 'none'
           ? `${r.emotionTag} `
           : '';
-      return `${speakerPrefix}: ${tagPrefix}${r.text.trim()}`;
+      return `${spk}: ${tagPrefix}${r.text.trim()}`;
     })
     .join('\n');
 }
 
 export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps> = ({
   chapterId,
-  chapterTitle,
   chapterPassage,
   chapterItems,
 }) => {
   const [storedTracks, setStoredTracks] = useState<Record<string, StoredAudioTrack>>({});
-  const [selectedTargetKey, setSelectedTargetKey] = useState<string>(chapterId);
+  const [selectedTargetKey, setSelectedTargetKey] = useState<string>('');
   const [modelId, setModelId] = useState<ElevenModelChoice>('eleven_v4');
 
   // Default Female & Male voice cast selectors
   const [defaultFemaleVoiceId, setDefaultFemaleVoiceId] = useState<string>(DEFAULT_FEMALE_VOICE_ID);
   const [defaultMaleVoiceId, setDefaultMaleVoiceId] = useState<string>(DEFAULT_MALE_VOICE_ID);
+  const [syncSameSpeakerVoice, setSyncSameSpeakerVoice] = useState<boolean>(true);
 
   // Per-line multi-voice rows
   const [lineRows, setLineRows] = useState<ScriptLineRow[]>([]);
@@ -194,10 +177,48 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
   const [statusMessage, setStatusMessage] = useState<{ text: string; isError?: boolean } | null>(null);
   const [isPreviewSpeaking, setIsPreviewSpeaking] = useState<boolean>(false);
 
-  // Build target list: Listening exam items first, then expanded dialogue, then main passage
+  // Build CLEAN dialogue-unit targets:
+  // 1) Each situation/dialogue extracted from chapterPassage (상황 1, 상황 2... grammar notes EXCLUDED!)
+  // 2) Expanded dialogue from topikPrepRichContent (확장 대화문)
+  // 3) Each listening exam item (instruction header EXCLUDED!)
   const targets = useMemo<AudioTargetOption[]>(() => {
     const list: AudioTargetOption[] = [];
 
+    // 1. Cleanly separated passage dialogue/situation units (NO grammar explanations, NO [상황 1] title lines!)
+    const extractedUnits = extractDialogueUnitsFromPassage(
+      chapterId,
+      chapterPassage,
+      defaultFemaleVoiceId,
+      defaultMaleVoiceId
+    );
+    extractedUnits.forEach((unit) => {
+      list.push({
+        key: unit.unitKey,
+        label: unit.title,
+        badge: unit.badge,
+        category: 'passage_dialogue',
+        defaultLines: unit.lines,
+      });
+    });
+
+    // 2. Expanded real-life dialogue (TOPIK Prep Spread 1 right page)
+    const rich = TOPIK_PREP_RICH_CONTENT[chapterId];
+    if (rich?.expandedDialogue?.length) {
+      const expLines = parseCleanSpokenLines(
+        rich.expandedDialogue.map((d) => `${d.speaker}: ${d.line}`),
+        defaultFemaleVoiceId,
+        defaultMaleVoiceId
+      );
+      list.push({
+        key: `${chapterId}_dialogue`,
+        label: rich.expandedDialogueTitle.replace(/^확장\s*실전\s*대화\s*[:：]\s*/, ''),
+        badge: '확장 대화',
+        category: 'expanded_dialogue',
+        defaultLines: expLines,
+      });
+    }
+
+    // 3. Individual TOPIK Listening exam items (with question instructions stripped!)
     const listeningItems = chapterItems.filter((q) => {
       const txt = `${q.itemId} ${q.skillNameKo} ${q.questionStem}`;
       return txt.includes('_listen_') || txt.includes('_list_') || txt.includes('듣기');
@@ -205,38 +226,18 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
 
     listeningItems.forEach((item, idx) => {
       const raw = (item.passageOrAudioText || item.questionStem || '').trim();
-      const looksLikeDialogue =
-        raw.includes('여자:') || raw.includes('남자:') || raw.includes('가:') || raw.includes('나:');
+      const spokenLines = extractLinesFromListeningItem(raw, defaultFemaleVoiceId, defaultMaleVoiceId);
       list.push({
         key: item.itemId,
-        label: `듣기 실전 문항 ${idx + 1} (${item.skillNameKo})`,
-        badge: '듣기 문항',
-        defaultScript: raw,
-        defaultVoiceMode: looksLikeDialogue ? 'dialogue' : 'female',
+        label: `듣기 문항 ${idx + 1} (${item.skillNameKo})`,
+        badge: `듣기 ${idx + 1}`,
+        category: 'listening_item',
+        defaultLines: spokenLines,
       });
-    });
-
-    const rich = TOPIK_PREP_RICH_CONTENT[chapterId];
-    if (rich?.expandedDialogue?.length) {
-      list.push({
-        key: `${chapterId}_dialogue`,
-        label: `확장 대화문: ${rich.expandedDialogueTitle}`,
-        badge: '2인 대화',
-        defaultScript: rich.expandedDialogue.map((d) => `${d.speaker}: ${d.line}`).join('\n'),
-        defaultVoiceMode: 'dialogue',
-      });
-    }
-
-    list.push({
-      key: chapterId,
-      label: `본문 전체 낭독 (${chapterTitle})`,
-      badge: '본문 낭독',
-      defaultScript: chapterPassage || '',
-      defaultVoiceMode: 'female',
     });
 
     return list;
-  }, [chapterId, chapterTitle, chapterPassage, chapterItems]);
+  }, [chapterId, chapterPassage, chapterItems, defaultFemaleVoiceId, defaultMaleVoiceId]);
 
   useEffect(() => {
     setStoredTracks(loadAllStoredAudioTracks());
@@ -251,16 +252,22 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     const target = targets.find((t) => t.key === selectedTargetKey) || targets[0];
     if (!target) return;
     const existing = storedTracks[target.key];
-    const baseScript = existing?.script || target.defaultScript;
-    const parsedRows = parseScriptIntoRows(
-      baseScript,
-      defaultFemaleVoiceId,
-      defaultMaleVoiceId,
-      existing?.voiceMode || target.defaultVoiceMode
-    );
-    setLineRows(parsedRows);
-    setFocusedRowId(parsedRows[0]?.id || null);
-    setRawPasteText(baseScript);
+
+    let rows: ScriptLineRow[];
+    if (existing?.script) {
+      const reParsed = parseCleanSpokenLines(
+        existing.script.split(/\r?\n/),
+        defaultFemaleVoiceId,
+        defaultMaleVoiceId
+      );
+      rows = parsedLinesToRows(reParsed);
+    } else {
+      rows = parsedLinesToRows(target.defaultLines);
+    }
+
+    setLineRows(rows);
+    setFocusedRowId(rows[0]?.id || null);
+    setRawPasteText(serializeRowsToScript(rows));
     setGeneratedAudioUrl(existing?.audioUrl || null);
     setGeneratedEngine(existing?.engine || 'elevenlabs');
     setGeneratedModelLabel('');
@@ -272,20 +279,35 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
 
   const activeTarget = targets.find((t) => t.key === selectedTargetKey) || targets[0];
 
-  // Row mutations
+  // Row mutations (with optional same-speaker voice sync!)
   const updateRow = (id: string, patch: Partial<ScriptLineRow>) => {
-    setLineRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    setLineRows((prev) => {
+      const targetRow = prev.find((r) => r.id === id);
+      const shouldSyncVoice =
+        syncSameSpeakerVoice &&
+        Boolean(patch.voiceId) &&
+        targetRow &&
+        targetRow.speakerName &&
+        targetRow.speakerName !== '낭독';
+
+      return prev.map((r) => {
+        if (r.id === id) return { ...r, ...patch };
+        if (shouldSyncVoice && r.speakerName === targetRow!.speakerName) {
+          return { ...r, voiceId: patch.voiceId! };
+        }
+        return r;
+      });
+    });
   };
 
   const addRowAfter = (afterIdx: number) => {
     const prevRow = lineRows[afterIdx];
     const prevVoice = prevRow ? getVoiceById(prevRow.voiceId) : null;
-    // Alternate gender automatically when adding next dialogue line!
-    const nextVoiceId =
-      prevVoice?.gender === 'female' ? defaultMaleVoiceId : defaultFemaleVoiceId;
+    const nextIsMale = prevVoice?.gender === 'female';
     const newRow: ScriptLineRow = {
       id: `line_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      voiceId: nextVoiceId,
+      speakerName: nextIsMale ? '남자' : '여자',
+      voiceId: nextIsMale ? defaultMaleVoiceId : defaultFemaleVoiceId,
       emotionTag: 'auto',
       text: '',
     };
@@ -304,7 +326,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     });
   };
 
-  // Batch cast apply (replace all female or male rows with newly selected default cast)
+  // Batch cast apply
   const applyCastToGender = (gender: 'female' | 'male', newVoiceId: string) => {
     setLineRows((prev) =>
       prev.map((row) => {
@@ -317,11 +339,10 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     );
     const chosen = getVoiceById(newVoiceId);
     setStatusMessage({
-      text: `🎭 모든 ${gender === 'female' ? '여성' : '남성'} 대사 목소리를 [${chosen?.shortLabel || newVoiceId}]로 일괄 변경했습니다.`,
+      text: `🎭 현재 대화의 모든 ${gender === 'female' ? '여성' : '남성'} 대사를 [${chosen?.shortLabel || newVoiceId}]로 변경했습니다.`,
     });
   };
 
-  // Auto-assign concrete emotion presets to every row so admin can review & tweak each line
   const handleAutoAssignAllEmotions = () => {
     setLineRows((prev) =>
       prev.map((row) => ({
@@ -330,7 +351,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
       }))
     );
     setStatusMessage({
-      text: '✨ 각 대사의 맥락에 맞는 ElevenLabs v4 감정 태그를 왼쪽 선택지에 자동 배정했습니다. 원하는 줄만 골라 바꿔 보세요!',
+      text: '✨ 각 대사의 맥락에 맞는 ElevenLabs v4 감정 태그를 왼쪽 선택지에 자동 배정했습니다.',
     });
   };
 
@@ -345,14 +366,12 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     setStatusMessage({ text: '🧹 모든 대사의 감정 태그를 [태그 없음(담백)]으로 초기화했습니다.' });
   };
 
-  // Quick inline tag insertion into currently focused row (great for [pause] or [laughs] mid-sentence)
   const handleQuickInsertTagIntoFocusedRow = (tag: string) => {
     const targetId = focusedRowId || lineRows[0]?.id;
     if (!targetId) return;
     setLineRows((prev) =>
       prev.map((row) => {
         if (row.id !== targetId) return row;
-        // If it's a pacing/reaction tag like [pause]/[laughs]/[sighs], append inline; otherwise set row's emotionTag
         if (tag === '[pause]' || tag === '[laughs]' || tag === '[sighs]') {
           return { ...row, text: `${row.text.trim()} ${tag} `.trimStart() };
         }
@@ -362,21 +381,20 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
   };
 
   const handleParseRawPaste = () => {
-    const parsed = parseScriptIntoRows(
-      rawPasteText,
+    const cleaned = parseCleanSpokenLines(
+      rawPasteText.split(/\r?\n/),
       defaultFemaleVoiceId,
-      defaultMaleVoiceId,
-      'dialogue'
+      defaultMaleVoiceId
     );
-    setLineRows(parsed);
-    setFocusedRowId(parsed[0]?.id || null);
+    const rows = parsedLinesToRows(cleaned);
+    setLineRows(rows);
+    setFocusedRowId(rows[0]?.id || null);
     setShowRawPasteBox(false);
     setStatusMessage({
-      text: `✅ 원문 대본을 ${parsed.length}개 대사 줄로 분리했습니다. 왼쪽 드롭다운에서 각 줄의 목소리와 감정을 지정해 보세요!`,
+      text: `✂️ 제목·문법 설명은 제외하고 실제 대화 ${rows.length}줄만 깔끔하게 분리했습니다!`,
     });
   };
 
-  // Free browser TTS preview
   const handleBrowserPreview = () => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (isPreviewSpeaking) {
@@ -395,7 +413,6 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     window.speechSynthesis.speak(utter);
   };
 
-  // Test just 1 single line with its assigned ElevenLabs v4 voice & emotion
   const handleTestSingleRow = async (row: ScriptLineRow) => {
     if (!row.text.trim()) return;
     setTestingRowId(row.id);
@@ -413,7 +430,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
               voiceId: row.voiceId,
               text: row.text.trim(),
               emotionTag: row.emotionTag,
-              speakerLabel: voice?.gender === 'male' ? '남자' : '여자',
+              speakerLabel: row.speakerName || (voice?.gender === 'male' ? '남자' : '여자'),
             },
           ],
         }),
@@ -425,7 +442,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
       }
       setSingleLineAudioUrl(data.audioDataUrl);
       setStatusMessage({
-        text: `🎧 [${voice?.name || '성우'}] 1줄 미리듣기 생성 완료 (${data.usedModelId})!`,
+        text: `🎧 [${row.speakerName} · ${voice?.name || '성우'}] 1줄 미리듣기 완료 (${data.usedModelId})!`,
       });
     } catch {
       setStatusMessage({ text: '단일 대사 테스트 중 네트워크 오류가 발생했습니다.', isError: true });
@@ -434,7 +451,6 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     }
   };
 
-  // Generate full stitched MP3 across all rows with per-line voice & emotion!
   const handleGenerateFullAudio = async () => {
     const validRows = lineRows.filter((r) => r.text.trim().length > 0);
     if (validRows.length === 0) {
@@ -451,7 +467,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
           voiceId: r.voiceId,
           text: r.text.trim(),
           emotionTag: r.emotionTag,
-          speakerLabel: voice?.gender === 'male' ? '남자' : '여자',
+          speakerLabel: r.speakerName || (voice?.gender === 'male' ? '남자' : '여자'),
         };
       });
 
@@ -482,7 +498,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
 
       if (data.engine === 'elevenlabs') {
         setStatusMessage({
-          text: `🎉 ElevenLabs [${data.usedModelId}] 총 ${validRows.length}개 대사 멀티 보이스 합성 완료! 아래 플레이어에서 확인 후 [저장·연결]을 눌러주세요.`,
+          text: `🎉 [${activeTarget?.badge}: ${activeTarget?.label}] ElevenLabs ${data.usedModelId} 음원 생성 완료! (${validRows.length}줄 대사 합성)`,
         });
       } else {
         setStatusMessage({
@@ -511,7 +527,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     }
     const res = saveStoredAudioTrack({
       targetKey: activeTarget.key,
-      label: activeTarget.label,
+      label: `${activeTarget.badge}: ${activeTarget.label}`,
       script: serializeRowsToScript(lineRows),
       voiceMode: 'dialogue',
       audioUrl: finalUrl,
@@ -524,7 +540,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     }
     setStoredTracks(loadAllStoredAudioTracks());
     setStatusMessage({
-      text: `✅ [${activeTarget.label}]에 스튜디오 음원이 연결되었습니다! 이제 전자책 뷰어와 문제은행에서 바로 재생됩니다.`,
+      text: `✅ [${activeTarget.badge} · ${activeTarget.label}] 개별 음원으로 저장·연결되었습니다! 학생 전자책에서도 상황별 분리 플레이어로 표시됩니다.`,
     });
   };
 
@@ -543,13 +559,13 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/70 pb-3">
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 text-white text-[10px] font-black">
-            <Headphones className="w-3 h-3" /> ElevenLabs v4 · 17인 멀티 보이스 디렉터 스튜디오
+            <Headphones className="w-3 h-3" /> ElevenLabs v4 · 대화 단위 자동 분리 스튜디오
           </span>
           <h4 className="text-base font-black text-slate-900 mt-1">
-            🎙️ 대사별 목소리(17종) &amp; 감정 태그 듣기 음원 생성기
+            🎙️ 대화별 음원 생성기 (상황 제목·문법 설명 자동 제외)
           </h4>
           <p className="text-xs text-slate-600">
-            각 대사 왼쪽에서 <strong>서울·경상·전라·충청 17명 성우</strong>와 <strong>감정 태그</strong>를 개별 지정해 실전 TOPIK 듣기 MP3를 합성합니다.
+            본문에 상황이 여러 개(예: 상황 1, 상황 2) 있어도 <strong>대화 단위로 자동 분리</strong>되며, 설명·문법 해설·문제 안내문은 대사에서 깨끗이 빠집니다.
           </p>
         </div>
 
@@ -577,15 +593,35 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         </div>
       </div>
 
-      {/* 1. Target Selector Chips */}
-      <div className="space-y-1.5">
-        <label className="text-xs font-black text-slate-700 block">
-          1. 음원을 만들 듣기 문항 또는 대화 선택 ({targets.length}개 대상)
-        </label>
+      {/* 1. Per-Dialogue Target Selector Chips */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <label className="text-xs font-black text-slate-700 flex items-center gap-1.5">
+            <Scissors className="w-3.5 h-3.5 text-sky-600" />
+            <span>1. 분리된 대화 / 듣기 파일 단위 선택 (총 {targets.length}개 개별 음원 파일)</span>
+          </label>
+          <span className="text-[11px] text-slate-500">
+            ※ 각 탭마다 별도의 MP3 파일로 생성·저장됩니다.
+          </span>
+        </div>
+
         <div className="flex flex-wrap gap-2">
           {targets.map((t) => {
             const hasSaved = Boolean(storedTracks[t.key]);
             const isSelected = selectedTargetKey === t.key;
+            const badgeColor =
+              t.category === 'passage_dialogue'
+                ? isSelected
+                  ? 'bg-emerald-500 text-white'
+                  : 'bg-emerald-100 text-emerald-800'
+                : t.category === 'expanded_dialogue'
+                  ? isSelected
+                    ? 'bg-indigo-500 text-white'
+                    : 'bg-indigo-100 text-indigo-800'
+                  : isSelected
+                    ? 'bg-sky-500 text-white'
+                    : 'bg-sky-100 text-sky-800';
+
             return (
               <button
                 key={t.key}
@@ -597,14 +633,13 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
                     : 'bg-white text-slate-700 border-slate-200 hover:border-sky-400'
                 }`}
               >
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded font-black ${
-                    isSelected ? 'bg-sky-500 text-white' : 'bg-sky-100 text-sky-800'
-                  }`}
-                >
+                <span className={`text-[10px] px-1.5 py-0.5 rounded font-black ${badgeColor}`}>
                   {t.badge}
                 </span>
-                <span className="max-w-[240px] truncate">{t.label}</span>
+                <span className="max-w-[230px] truncate">{t.label}</span>
+                <span className={`text-[10px] ${isSelected ? 'text-slate-300' : 'text-slate-400'}`}>
+                  ({t.defaultLines.length}줄)
+                </span>
                 {hasSaved && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
               </button>
             );
@@ -612,13 +647,24 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         </div>
       </div>
 
-      {/* 2. Quick Default Cast Bar (여성 7명 / 남성 10명 일괄 배정) */}
+      {/* 2. Quick Default Cast Bar */}
       <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-2.5">
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-indigo-600" />
-            <span>2. 기본 배역 일괄 캐스팅 (17인 성우진)</span>
-          </span>
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-indigo-600" />
+              <span>2. 배역 일괄 캐스팅</span>
+            </span>
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-lg cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={syncSameSpeakerVoice}
+                onChange={(e) => setSyncSameSpeakerVoice(e.target.checked)}
+                className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span>같은 화자(예: 수진) 목소리 자동 동기화</span>
+            </label>
+          </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
@@ -645,13 +691,12 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
               className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             >
               <FileText className="w-3 h-3" />
-              <span>{showRawPasteBox ? '원문 입력 닫기' : '원문 통째로 붙여넣기'}</span>
+              <span>{showRawPasteBox ? '원문 입력 닫기' : '대화 직접 붙여넣기'}</span>
             </button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          {/* Default Female Selector */}
           <div className="flex items-center gap-1.5 bg-pink-50/70 border border-pink-200 p-2 rounded-xl">
             <span className="text-[11px] font-black text-pink-900 shrink-0 px-1">👩 여성:</span>
             <select
@@ -674,7 +719,6 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
             </button>
           </div>
 
-          {/* Default Male Selector */}
           <div className="flex items-center gap-1.5 bg-sky-50/70 border border-sky-200 p-2 rounded-xl">
             <span className="text-[11px] font-black text-sky-900 shrink-0 px-1">👨 남성:</span>
             <select
@@ -698,17 +742,16 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
           </div>
         </div>
 
-        {/* Optional Bulk Raw Script Paste Box */}
         {showRawPasteBox && (
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-300 space-y-2">
             <p className="text-[11px] font-bold text-slate-700">
-              전체 대본을 붙여넣고 [대사별로 자동 분리]를 누르면 각 줄 왼쪽에 목소리·감정 선택지가 생깁니다:
+              대화 원문을 붙여넣으면 제목(`[상황 1: ...]`)과 문법 설명은 자동 제거되고 순수 대사만 줄별로 분리됩니다:
             </p>
             <textarea
               rows={5}
               value={rawPasteText}
               onChange={(e) => setRawPasteText(e.target.value)}
-              placeholder={'여자: 민수 씨, 내일 몇 시에 만날까요?\n남자: 오후 2시에 카페에서 만납시다.'}
+              placeholder={'민수: 수진 씨, 내일 몇 시에 만날까요?\n수진: 오후 2시에 카페에서 만나요.'}
               className="w-full p-2.5 rounded-xl border border-slate-300 bg-white text-xs leading-relaxed"
             />
             <button
@@ -716,19 +759,18 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
               onClick={handleParseRawPaste}
               className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer"
             >
-              ✨ 대사별로 자동 분리하기
+              ✂️ 순수 대사만 자동 분리하기
             </button>
           </div>
         )}
       </div>
 
-      {/* 3. Per-Line Script Editor (대본 왼쪽에 각 대사별 목소리 + 감정 선택지!) */}
+      {/* 3. Per-Line Script Editor (대본 왼쪽: 화자명 + 17종 목소리 + 감정 선택지) */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <label className="text-xs font-black text-slate-800">
-            3. 대사별 목소리 &amp; 감정 디렉팅 ({lineRows.length}줄)
+            3. [{activeTarget?.badge} · {activeTarget?.label}] 순수 대사 편집 ({lineRows.length}줄)
           </label>
-          {/* Quick Emotion Palette for Focused Row */}
           <div className="flex items-center gap-1 flex-wrap">
             <span className="text-[10px] font-bold text-slate-500 mr-1">선택한 줄 빠른 적용:</span>
             {EMOTION_TAG_PRESETS.slice(0, 7).map((p) => (
@@ -737,7 +779,6 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
                 type="button"
                 onClick={() => handleQuickInsertTagIntoFocusedRow(p.tag)}
                 className="px-2 py-0.5 rounded-md bg-white hover:bg-indigo-50 border border-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer"
-                title={`선택한 대사에 ${p.tag} 적용`}
               >
                 {p.emoji} {p.labelKo}
               </button>
@@ -746,14 +787,12 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
               type="button"
               onClick={() => handleQuickInsertTagIntoFocusedRow('[pause]')}
               className="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[10px] font-bold text-amber-900 cursor-pointer"
-              title="선택한 대사에 [pause] 삽입"
             >
               ⏸️ 멈춤
             </button>
           </div>
         </div>
 
-        {/* Per-Line Rows */}
         <div className="space-y-2.5">
           {lineRows.map((row, idx) => {
             const voiceMeta = getVoiceById(row.voiceId);
@@ -770,18 +809,23 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
                     : 'bg-white/90 border-slate-200 hover:border-slate-300'
                 }`}
               >
-                {/* LEFT COLUMN: 각 대사별 목소리(17종) & 감정 선택지 */}
+                {/* LEFT COLUMN: 화자 이름 + 17종 목소리 + 감정 선택 */}
                 <div className="w-full md:w-64 shrink-0 space-y-2">
                   <div className="flex items-center justify-between gap-1.5">
-                    <span
-                      className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                        isFemale
-                          ? 'bg-pink-100 text-pink-800'
-                          : 'bg-sky-100 text-sky-800'
-                      }`}
-                    >
-                      #{idx + 1} · {isFemale ? '여성' : '남성'} ({voiceMeta?.region || '서울'})
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                          isFemale
+                            ? 'bg-pink-100 text-pink-800'
+                            : 'bg-sky-100 text-sky-800'
+                        }`}
+                      >
+                        #{idx + 1} · {row.speakerName}
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-400">
+                        ({voiceMeta?.region || '서울'})
+                      </span>
+                    </div>
                     <button
                       type="button"
                       disabled={testingRowId === row.id || !row.text.trim()}
@@ -790,7 +834,6 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
                         handleTestSingleRow(row);
                       }}
                       className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-800 disabled:opacity-40 text-[10px] font-black flex items-center gap-1 cursor-pointer"
-                      title="이 대사 1줄만 ElevenLabs v4로 미리 들어보기"
                     >
                       {testingRowId === row.id ? (
                         <RefreshCw className="w-2.5 h-2.5 animate-spin" />
@@ -843,14 +886,14 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
                   </select>
                 </div>
 
-                {/* RIGHT COLUMN: 대사 텍스트 입력 + 줄 추가/삭제 */}
+                {/* RIGHT COLUMN: 순수 대사 텍스트만 (화자명·상황 제목 제외됨!) */}
                 <div className="flex-1 flex flex-col justify-between gap-2">
                   <textarea
                     rows={2}
                     value={row.text}
                     onFocus={() => setFocusedRowId(row.id)}
                     onChange={(e) => updateRow(row.id, { text: e.target.value })}
-                    placeholder="이 성우가 읽을 한국어 대사를 입력하세요 (중간에 [pause]나 [laughs]를 직접 넣어도 됩니다)"
+                    placeholder="성우가 실제로 읽을 순수 한국어 대사만 입력하세요 (화자 이름은 왼쪽 배지로 자동 분리됩니다)"
                     className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-xs sm:text-sm leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                   <div className="flex items-center justify-between text-[10px]">
@@ -911,7 +954,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
           <span>
             {isGenerating
               ? `${modelId} 멀티 보이스 합성 중... (${lineRows.length}줄)`
-              : `🎙️ ElevenLabs (${modelId}) 전체 ${lineRows.length}줄 음원 생성`}
+              : `🎙️ [${activeTarget?.badge || '대화'}] 음원 생성 (${lineRows.length}줄)`}
           </span>
         </button>
 
@@ -947,12 +990,12 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         </div>
       )}
 
-      {/* 5. Full Audio Preview Player + Download + Connect */}
+      {/* 5. Audio Preview Player + Download + Connect */}
       {generatedAudioUrl && (
         <div className="p-4 rounded-2xl bg-white border-2 border-emerald-200 space-y-3 shadow-xs">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-black text-emerald-900 flex items-center gap-2">
-              <span>🎧 생성/연결된 전체 음원 미리듣기</span>
+              <span>🎧 [{activeTarget?.badge}: {activeTarget?.label}] 미리듣기</span>
               {generatedModelLabel && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800">
                   엔진: {generatedModelLabel}
@@ -971,15 +1014,15 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>이 듣기 문항에 음원 저장·연결</span>
+              <span>이 대화 단위에 음원 저장·연결</span>
             </button>
             <a
               href={generatedAudioUrl}
-              download={`${activeTarget?.key || 'hanup_listening'}.${generatedExt}`}
+              download={`${activeTarget?.key || 'hanup_dialogue'}.${generatedExt}`}
               className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>음원 파일 다운로드 (.{generatedExt})</span>
+              <span>개별 MP3 다운로드 (.{generatedExt})</span>
             </a>
             {storedTracks[selectedTargetKey] && (
               <button
@@ -999,14 +1042,14 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
       <div className="pt-2 border-t border-sky-200/70 space-y-1.5">
         <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
           <Link2 className="w-3.5 h-3.5 text-slate-500" />
-          <span>(선택) 외부 호스팅 MP3/WAV URL 직접 연결 (Firebase Storage 등 업로드 후 붙여넣기)</span>
+          <span>(선택) 외부 호스팅 MP3/WAV URL 직접 연결 ({activeTarget?.key})</span>
         </label>
         <div className="flex items-center gap-2">
           <input
             type="url"
             value={manualAudioUrl}
             onChange={(e) => setManualAudioUrl(e.target.value)}
-            placeholder="https://.../ch_prep_01_list_01.mp3"
+            placeholder={`https://.../${activeTarget?.key || 'ch_prep_01_dlg_1'}.mp3`}
             className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
           />
           <button
