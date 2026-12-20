@@ -9,10 +9,11 @@ import { getGumroadPlanById, GumroadPlanId } from '../../../../../lib/gumroad';
 
 function getServerProductIds(planId: GumroadPlanId): { planId: GumroadPlanId; productId: string }[] {
   const map: Record<GumroadPlanId, string> = {
-    single: process.env.GUMROAD_PRODUCT_ID_SINGLE || '',
-    pro_monthly: process.env.GUMROAD_PRODUCT_ID_PRO_MONTHLY || '',
     pass_60d: process.env.GUMROAD_PRODUCT_ID_PASS_60D || '',
-    super_pass: process.env.GUMROAD_PRODUCT_ID_SUPER_PASS || '',
+    pro_monthly: process.env.GUMROAD_PRODUCT_ID_PRO_MONTHLY || '',
+    single: process.env.GUMROAD_PRODUCT_ID_SINGLE || '',
+    writing53: process.env.GUMROAD_PRODUCT_ID_WRITING53 || '',
+    item_bank: process.env.GUMROAD_PRODUCT_ID_ITEM_BANK || '',
   };
 
   // Prioritize the selected plan first, then check any other configured plans in case user picked a different tab
@@ -32,13 +33,14 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const licenseKey = String(body?.licenseKey || '').trim();
-    const requestedPlanId = (body?.planId || 'super_pass') as GumroadPlanId;
+    const requestedPlanId = (body?.planId || 'pass_60d') as GumroadPlanId;
 
     if (!licenseKey || licenseKey.length < 8) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Gumroad 결제 완료 이메일로 받으신 라이선스 키(예: XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX)를 정확히 입력해 주세요.',
+          error:
+            'Gumroad 결제 완료 이메일로 받으신 라이선스 키(예: XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX)를 정확히 입력해 주세요.',
         },
         { status: 400 }
       );
@@ -50,7 +52,7 @@ export async function POST(req: NextRequest) {
         {
           success: false,
           error:
-            '서버에 Gumroad Product ID 환경 변수(GUMROAD_PRODUCT_ID_SINGLE / PASS_60D / PRO_MONTHLY / SUPER_PASS)가 아직 등록되지 않았습니다. Vercel 환경 변수 설정 후 바로 자동 검증이 활성화됩니다.',
+            '서버에 Gumroad Product ID 환경 변수(GUMROAD_PRODUCT_ID_PASS_60D / PRO_MONTHLY / SINGLE / WRITING53 / ITEM_BANK)가 아직 등록되지 않았습니다. Vercel 환경 변수 설정 후 자동 검증이 활성화됩니다.',
         },
         { status: 503 }
       );
@@ -108,11 +110,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: '유효하지 않은 Gumroad 라이선스 키입니다. 대소문자와 하이픈(-)을 포함해 다시 확인해 주세요.',
+        error:
+          '유효하지 않은 Gumroad 라이선스 키입니다. 대소문자와 하이픈(-)을 포함해 다시 확인해 주세요.',
       },
       { status: 404 }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[api/payment/gumroad/verify] Error:', err);
     return NextResponse.json(
       {

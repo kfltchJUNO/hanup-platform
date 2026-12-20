@@ -40,7 +40,7 @@ export function PaywallModal() {
   } = useHanUp();
 
   const [paymentMethodTab, setPaymentMethodTab] = useState<'gumroad' | 'smartstore' | 'wechat'>('gumroad');
-  const [selectedPlan, setSelectedPlan] = useState<GumroadPlanId>('super_pass');
+  const [selectedPlan, setSelectedPlan] = useState<GumroadPlanId>('pass_60d');
   const [couponInput, setCouponInput] = useState('');
   const [couponMessage, setCouponMessage] = useState<{ text: string; isError?: boolean } | null>(null);
   const [licenseKeyInput, setLicenseKeyInput] = useState('');
@@ -121,7 +121,11 @@ export function PaywallModal() {
         `🎉 [${data.planTitle}] Gumroad 라이선스 인증 완료! (${data.validDays}일 수강 권한 즉시 해금)`
       );
       setTimeout(() => {
-        unlockGumroadPlan(data.unlockedSeriesIds || currentPlanObj.unlockedSeriesIds, data.validDays || 60);
+        unlockGumroadPlan(
+          data.unlockedSeriesIds || currentPlanObj.unlockedSeriesIds,
+          data.validDays || 60,
+          data.planId || selectedPlan
+        );
         setLicenseKeyInput('');
         setVerifySuccessMsg(null);
       }, 1000);
@@ -215,10 +219,11 @@ export function PaywallModal() {
           </div>
         )}
 
-        {/* 4 Plans Selection Cards */}
+        {/* 5 Plans Selection Cards (Flagship Pass spans full width + 2x2 grid below) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {GUMROAD_PLANS.map((p) => {
             const isSelected = selectedPlan === p.id;
+            const isHeroPass = p.id === 'pass_60d';
             const pDiscountedUsd = (p.baseUsd * discountMultiplier).toFixed(2);
             return (
               <div
@@ -228,33 +233,47 @@ export function PaywallModal() {
                   setVerifyError(null);
                 }}
                 className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between ${
+                  isHeroPass ? 'sm:col-span-2' : ''
+                } ${
                   isSelected
                     ? 'border-pink-600 bg-pink-50/50 shadow-sm ring-2 ring-pink-500/20'
-                    : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
+                    : isHeroPass
+                      ? 'border-indigo-300 bg-indigo-50/30 hover:border-indigo-400'
+                      : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-900 text-white">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span
+                      className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                        p.isChallengeRewardEligible
+                          ? 'bg-gradient-to-r from-indigo-600 to-pink-600 text-white'
+                          : 'bg-slate-900 text-white'
+                      }`}
+                    >
                       {p.badgeKo}
                     </span>
-                    <span className="text-[10px] font-bold text-slate-400 truncate">{p.subKo}</span>
+                    <span className="text-[10px] font-bold text-slate-500 truncate">{p.subKo}</span>
                   </div>
                   <h4 className="font-black text-slate-900 text-sm mt-1.5">{p.titleKo}</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">{p.descKo}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{p.descKo}</p>
                 </div>
 
                 <div className="pt-2 mt-2 border-t border-slate-200/60 flex items-baseline justify-between">
                   <div>
-                    <span className="text-base font-black text-pink-700">${pDiscountedUsd}</span>
+                    <span className="text-base font-black text-pink-700">
+                      ${pDiscountedUsd}
+                      {p.isMonthly && <span className="text-[11px] font-bold text-slate-500">/월</span>}
+                    </span>
                     {couponDiscountPercent > 0 && (
                       <span className="text-[10px] text-slate-400 line-through ml-1.5">
-                        ${p.baseUsd}
+                        ${p.baseUsd.toFixed(2)}
                       </span>
                     )}
                   </div>
                   <span className="text-[10px] text-slate-500 font-semibold">
-                    ₩{Math.round(p.baseKrw * discountMultiplier).toLocaleString()} / ¥{Math.round(p.baseCny * discountMultiplier)}
+                    ₩{Math.round(p.baseKrw * discountMultiplier).toLocaleString()}
+                    {p.isMonthly ? '/월' : ''} / ¥{Math.round(p.baseCny * discountMultiplier)}
                   </span>
                 </div>
               </div>

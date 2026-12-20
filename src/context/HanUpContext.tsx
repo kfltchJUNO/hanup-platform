@@ -137,7 +137,8 @@ interface HanUpContextType {
   unlockFullPack: () => void;
   unlockProPass: () => void;
   unlockSingleSeries: (seriesId: string) => void;
-  unlockGumroadPlan: (seriesIds: string[], validDays: number) => void;
+  unlockGumroadPlan: (seriesIds: string[], validDays: number, planId?: string) => void;
+  hasItemBankAccess: boolean;
   appliedCoupon: string | null;
   couponDiscountPercent: number;
   applyCoupon: (code: string) => { valid: boolean; discountPercent: number; message: string };
@@ -1126,15 +1127,23 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
     setIsPaywallModalOpen(false);
   };
 
-  const unlockGumroadPlan = (seriesIds: string[], validDays: number) => {
+  const unlockGumroadPlan = (seriesIds: string[], validDays: number, planId?: string) => {
     const nowIso = new Date().toISOString();
     const expiresIso = new Date(Date.now() + Math.max(7, validDays) * 86400000).toISOString();
 
-    setCurrentUser((prev) => ({
-      ...prev,
-      subscriptionTier: 'hanup_pro_pass',
-      unlockedSeriesIds: Array.from(new Set([...(prev.unlockedSeriesIds || []), ...seriesIds])),
-    }));
+    setCurrentUser((prev) => {
+      let nextTier = prev.subscriptionTier;
+      if (planId === 'pro_monthly' || planId === 'pass_60d') {
+        nextTier = 'hanup_pro_pass';
+      } else if (planId === 'item_bank' && nextTier === 'free') {
+        nextTier = 'clinic_pack';
+      }
+      return {
+        ...prev,
+        subscriptionTier: nextTier,
+        unlockedSeriesIds: Array.from(new Set([...(prev.unlockedSeriesIds || []), ...seriesIds])),
+      };
+    });
 
     setEnrollments((prev) => {
       const next: Record<string, SeriesEnrollment> = { ...prev };
@@ -1156,6 +1165,21 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
 
     setIsPaywallModalOpen(false);
   };
+
+  // Check if user has unlocked the paid TOPIK Item Bank (138 items)
+  const hasItemBankAccess = (() => {
+    const activeEmail = firebaseUser?.email || currentUser.email || '';
+    if (isMasterEmail(activeEmail)) return true;
+    if (currentUser.subscriptionTier === 'hanup_pro_pass' || currentUser.subscriptionTier === 'clinic_pack') {
+      return true;
+    }
+    const itemBankEnrollment = enrollments['hanup_item_bank'];
+    if (itemBankEnrollment) {
+      const exp = itemBankEnrollment.expiresAt ? new Date(itemBankEnrollment.expiresAt).getTime() : Infinity;
+      if (Date.now() <= exp) return true;
+    }
+    return false;
+  })();
 
   // AI & OCR Rate Limiting (Daily Quota)
   const getTodayString = () => new Date().toISOString().split('T')[0];
@@ -1295,6 +1319,7 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
         unlockProPass,
         unlockSingleSeries,
         unlockGumroadPlan,
+        hasItemBankAccess,
         appliedCoupon,
         couponDiscountPercent,
         applyCoupon,
