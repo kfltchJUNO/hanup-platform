@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Headphones,
   Sparkles,
@@ -15,6 +15,10 @@ import {
   Link2,
   Wand2,
   Eraser,
+  Plus,
+  Play,
+  Users,
+  FileText,
 } from 'lucide-react';
 import { ItemBankQuestion } from '../../types/hanup';
 import { TOPIK_PREP_RICH_CONTENT } from '../../mock/topikPrepRichContent';
@@ -24,6 +28,13 @@ import {
   deleteStoredAudioTrack,
   StoredAudioTrack,
 } from '../../lib/audioStore';
+import {
+  FEMALE_VOICES,
+  MALE_VOICES,
+  DEFAULT_FEMALE_VOICE_ID,
+  DEFAULT_MALE_VOICE_ID,
+  getVoiceById,
+} from '../../lib/elevenLabsVoices';
 
 interface ListeningAudioStudioPanelProps {
   seriesId: string;
@@ -41,49 +52,112 @@ interface AudioTargetOption {
   defaultVoiceMode: 'female' | 'male' | 'dialogue';
 }
 
-type ElevenModelChoice = 'eleven_v4' | 'eleven_v4_turbo' | 'eleven_v3';
-type EmotionMode = 'auto' | 'manual' | 'none';
-
-const EMOTION_TAG_PRESETS: { tag: string; emoji: string; labelKo: string; category: string }[] = [
-  { tag: '[warmly]', emoji: '😊', labelKo: '다정하게', category: 'emotion' },
-  { tag: '[curious]', emoji: '🤔', labelKo: '궁금하게', category: 'emotion' },
-  { tag: '[excited]', emoji: '🎉', labelKo: '신나게', category: 'emotion' },
-  { tag: '[calm]', emoji: '🎙️', labelKo: '차분한 안내', category: 'emotion' },
-  { tag: '[worried]', emoji: '😟', labelKo: '걱정스럽게', category: 'emotion' },
-  { tag: '[apologetic]', emoji: '🙇', labelKo: '미안하게', category: 'emotion' },
-  { tag: '[surprised]', emoji: '😮', labelKo: '놀라며', category: 'emotion' },
-  { tag: '[softly]', emoji: '🤫', labelKo: '부드럽게', category: 'delivery' },
-  { tag: '[pause]', emoji: '⏸️', labelKo: '잠깐 멈춤', category: 'delivery' },
-  { tag: '[laughs]', emoji: '😄', labelKo: '가볍게 웃음', category: 'reaction' },
-  { tag: '[sighs]', emoji: '😮‍💨', labelKo: '한숨', category: 'reaction' },
-];
-
-function previewAutoTagScript(script: string): string {
-  return script
-    .split(/\r?\n/)
-    .map((rawLine) => {
-      const line = rawLine.trim();
-      if (!line) return '';
-      const speakerMatch = line.match(/^((?:여자|여|여성|남자|남|남성|가|나)\s*[:：]\s*)(.+)$/);
-      const prefix = speakerMatch ? speakerMatch[1] : '';
-      const body = (speakerMatch ? speakerMatch[2] : line).trim();
-      if (/^\[[a-zA-Z,\s_-]+\]/.test(body)) return `${prefix}${body}`;
-
-      let tag = '[warmly]';
-      if (/(죄송|미안|실례|부탁드립니다)/.test(body)) tag = '[apologetic]';
-      else if (/(우와|와!|정말요|축하|최고|멋지|좋아요!|기쁘|행복|신나)/.test(body)) tag = '[excited]';
-      else if (/(아프|열이|기침|감기|걱정|큰일|늦을 뻔|힘들|스트레스|불편|안 됩니다|조심)/.test(body)) tag = '[worried]';
-      else if (/(어서 오세요|감사합니다|고마워|환영|안녕하세요|반갑)/.test(body)) tag = '[warmly]';
-      else if (/(안내|공지|알려 드립니다|이용해 주십시오|규칙|점검|휴관|방송)/.test(body)) tag = '[calm]';
-      else if (/\?/.test(body) || /(어때요|있어요|인가요|할까요|어디|몇 시|무엇)/.test(body)) tag = '[curious]';
-
-      return `${prefix}${tag} ${body}`;
-    })
-    .join('\n');
+interface ScriptLineRow {
+  id: string;
+  voiceId: string;
+  emotionTag: string; // 'auto' | 'none' | '[warmly]' | ...
+  text: string;
 }
 
-function stripTagsFromScript(script: string): string {
-  return script.replace(/\[[a-zA-Z0-9,\s_-]{2,32}\]\s*/g, '');
+type ElevenModelChoice = 'eleven_v4' | 'eleven_v4_turbo' | 'eleven_v3';
+
+const EMOTION_TAG_PRESETS: { tag: string; emoji: string; labelKo: string }[] = [
+  { tag: '[warmly]', emoji: '😊', labelKo: '다정하게' },
+  { tag: '[curious]', emoji: '🤔', labelKo: '궁금하게' },
+  { tag: '[excited]', emoji: '🎉', labelKo: '신나게' },
+  { tag: '[calm]', emoji: '🎙️', labelKo: '차분한 안내' },
+  { tag: '[worried]', emoji: '😟', labelKo: '걱정스럽게' },
+  { tag: '[apologetic]', emoji: '🙇', labelKo: '미안하게' },
+  { tag: '[surprised]', emoji: '😮', labelKo: '놀라며' },
+  { tag: '[softly]', emoji: '🤫', labelKo: '부드럽게' },
+  { tag: '[pause]', emoji: '⏸️', labelKo: '잠깐 멈춤' },
+  { tag: '[laughs]', emoji: '😄', labelKo: '가볍게 웃음' },
+  { tag: '[sighs]', emoji: '😮‍💨', labelKo: '한숨' },
+];
+
+function inferEmotionPreset(text: string): string {
+  const body = text.trim();
+  if (/(죄송|미안|실례|부탁드립니다)/.test(body)) return '[apologetic]';
+  if (/(우와|와!|정말요|축하|최고|멋지|좋아요!|기쁘|행복|신나)/.test(body)) return '[excited]';
+  if (/(아프|열이|기침|감기|걱정|큰일|늦을 뻔|힘들|스트레스|불편|안 됩니다|조심)/.test(body))
+    return '[worried]';
+  if (/(안내|공지|알려 드립니다|이용해 주십시오|규칙|점검|휴관|방송)/.test(body)) return '[calm]';
+  if (/\?/.test(body) || /(어때요|있어요|인가요|할까요|어디|몇 시|무엇)/.test(body))
+    return '[curious]';
+  return '[warmly]';
+}
+
+function stripTags(text: string): string {
+  return text.replace(/\[[a-zA-Z0-9,\s_-]{2,32}\]\s*/g, '').trim();
+}
+
+function parseScriptIntoRows(
+  rawScript: string,
+  defaultFemaleId: string,
+  defaultMaleId: string,
+  defaultMode: 'female' | 'male' | 'dialogue'
+): ScriptLineRow[] {
+  const rawLines = rawScript
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && !/^─+$/.test(l));
+
+  if (rawLines.length === 0) {
+    return [
+      {
+        id: `line_${Date.now()}_0`,
+        voiceId: defaultMode === 'male' ? defaultMaleId : defaultFemaleId,
+        emotionTag: 'auto',
+        text: '',
+      },
+    ];
+  }
+
+  return rawLines.map((line, idx) => {
+    const fMatch = line.match(/^(?:여자|여|여성|가)\s*[:：]\s*(.+)$/);
+    const mMatch = line.match(/^(?:남자|남|남성|나)\s*[:：]\s*(.+)$/);
+
+    let voiceId = defaultMode === 'male' ? defaultMaleId : defaultFemaleId;
+    let body = line;
+
+    if (fMatch && fMatch[1]) {
+      voiceId = defaultFemaleId;
+      body = fMatch[1].trim();
+    } else if (mMatch && mMatch[1]) {
+      voiceId = defaultMaleId;
+      body = mMatch[1].trim();
+    }
+
+    // Extract leading [tag] if already present
+    let emotionTag = 'auto';
+    const tagMatch = body.match(/^(\[[a-zA-Z,\s_-]+\])\s*(.+)$/);
+    if (tagMatch) {
+      emotionTag = tagMatch[1];
+      body = tagMatch[2].trim();
+    }
+
+    return {
+      id: `line_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+      voiceId,
+      emotionTag,
+      text: body,
+    };
+  });
+}
+
+function serializeRowsToScript(rows: ScriptLineRow[]): string {
+  return rows
+    .filter((r) => r.text.trim().length > 0)
+    .map((r) => {
+      const v = getVoiceById(r.voiceId);
+      const speakerPrefix = v?.gender === 'male' ? '남자' : '여자';
+      const tagPrefix =
+        r.emotionTag && r.emotionTag !== 'auto' && r.emotionTag !== 'none'
+          ? `${r.emotionTag} `
+          : '';
+      return `${speakerPrefix}: ${tagPrefix}${r.text.trim()}`;
+    })
+    .join('\n');
 }
 
 export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps> = ({
@@ -94,22 +168,31 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
 }) => {
   const [storedTracks, setStoredTracks] = useState<Record<string, StoredAudioTrack>>({});
   const [selectedTargetKey, setSelectedTargetKey] = useState<string>(chapterId);
-  const [scriptText, setScriptText] = useState<string>('');
-  const [voiceMode, setVoiceMode] = useState<'female' | 'male' | 'dialogue'>('dialogue');
   const [modelId, setModelId] = useState<ElevenModelChoice>('eleven_v4');
-  const [emotionMode, setEmotionMode] = useState<EmotionMode>('auto');
-  const [selectedEmotionTag, setSelectedEmotionTag] = useState<string>('[warmly]');
-  const [manualAudioUrl, setManualAudioUrl] = useState<string>('');
 
+  // Default Female & Male voice cast selectors
+  const [defaultFemaleVoiceId, setDefaultFemaleVoiceId] = useState<string>(DEFAULT_FEMALE_VOICE_ID);
+  const [defaultMaleVoiceId, setDefaultMaleVoiceId] = useState<string>(DEFAULT_MALE_VOICE_ID);
+
+  // Per-line multi-voice rows
+  const [lineRows, setLineRows] = useState<ScriptLineRow[]>([]);
+  const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
+
+  // Optional raw paste box toggle
+  const [showRawPasteBox, setShowRawPasteBox] = useState<boolean>(false);
+  const [rawPasteText, setRawPasteText] = useState<string>('');
+
+  // Generation & playback state
+  const [manualAudioUrl, setManualAudioUrl] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [testingRowId, setTestingRowId] = useState<string | null>(null);
+  const [singleLineAudioUrl, setSingleLineAudioUrl] = useState<string | null>(null);
   const [generatedAudioUrl, setGeneratedAudioUrl] = useState<string | null>(null);
   const [generatedEngine, setGeneratedEngine] = useState<'elevenlabs' | 'gemini_tts' | 'uploaded_url'>('elevenlabs');
   const [generatedModelLabel, setGeneratedModelLabel] = useState<string>('');
   const [generatedExt, setGeneratedExt] = useState<'wav' | 'mp3'>('mp3');
   const [statusMessage, setStatusMessage] = useState<{ text: string; isError?: boolean } | null>(null);
   const [isPreviewSpeaking, setIsPreviewSpeaking] = useState<boolean>(false);
-
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Build target list: Listening exam items first, then expanded dialogue, then main passage
   const targets = useMemo<AudioTargetOption[]>(() => {
@@ -168,56 +251,132 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     const target = targets.find((t) => t.key === selectedTargetKey) || targets[0];
     if (!target) return;
     const existing = storedTracks[target.key];
-    setScriptText(existing?.script || target.defaultScript);
-    setVoiceMode(existing?.voiceMode || target.defaultVoiceMode);
+    const baseScript = existing?.script || target.defaultScript;
+    const parsedRows = parseScriptIntoRows(
+      baseScript,
+      defaultFemaleVoiceId,
+      defaultMaleVoiceId,
+      existing?.voiceMode || target.defaultVoiceMode
+    );
+    setLineRows(parsedRows);
+    setFocusedRowId(parsedRows[0]?.id || null);
+    setRawPasteText(baseScript);
     setGeneratedAudioUrl(existing?.audioUrl || null);
     setGeneratedEngine(existing?.engine || 'elevenlabs');
     setGeneratedModelLabel('');
+    setSingleLineAudioUrl(null);
     setManualAudioUrl(existing?.audioUrl?.startsWith('http') ? existing.audioUrl : '');
     setStatusMessage(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTargetKey, targets, storedTracks]);
 
   const activeTarget = targets.find((t) => t.key === selectedTargetKey) || targets[0];
 
-  // Insert emotion tag at cursor position in textarea AND select it as active tag
-  const handleInsertEmotionTag = (tag: string) => {
-    setSelectedEmotionTag(tag);
-    setEmotionMode('manual');
-
-    const el = textareaRef.current;
-    if (!el) {
-      setScriptText((prev) => `${tag} ${prev}`);
-      return;
-    }
-
-    const start = el.selectionStart ?? scriptText.length;
-    const end = el.selectionEnd ?? scriptText.length;
-    const before = scriptText.slice(0, start);
-    const after = scriptText.slice(end);
-    const insertStr = `${tag} `;
-    const next = `${before}${insertStr}${after}`;
-    setScriptText(next);
-
-    setTimeout(() => {
-      el.focus();
-      const nextPos = start + insertStr.length;
-      el.setSelectionRange(nextPos, nextPos);
-    }, 0);
+  // Row mutations
+  const updateRow = (id: string, patch: Partial<ScriptLineRow>) => {
+    setLineRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   };
 
-  const handleApplyAutoTagsPreview = () => {
-    setScriptText((prev) => previewAutoTagScript(prev));
-    setEmotionMode('manual');
-    setStatusMessage({
-      text: '✨ 문장 맥락에 맞는 ElevenLabs v4 감정 태그([curious], [warmly], [worried] 등)를 대본에 자동 삽입했습니다. 원하시는 대로 수정 후 음원을 생성해 보세요!',
+  const addRowAfter = (afterIdx: number) => {
+    const prevRow = lineRows[afterIdx];
+    const prevVoice = prevRow ? getVoiceById(prevRow.voiceId) : null;
+    // Alternate gender automatically when adding next dialogue line!
+    const nextVoiceId =
+      prevVoice?.gender === 'female' ? defaultMaleVoiceId : defaultFemaleVoiceId;
+    const newRow: ScriptLineRow = {
+      id: `line_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      voiceId: nextVoiceId,
+      emotionTag: 'auto',
+      text: '',
+    };
+    setLineRows((prev) => {
+      const next = [...prev];
+      next.splice(afterIdx + 1, 0, newRow);
+      return next;
+    });
+    setFocusedRowId(newRow.id);
+  };
+
+  const deleteRow = (id: string) => {
+    setLineRows((prev) => {
+      if (prev.length <= 1) return [{ ...prev[0], text: '' }];
+      return prev.filter((r) => r.id !== id);
     });
   };
 
-  const handleStripTags = () => {
-    setScriptText((prev) => stripTagsFromScript(prev));
-    setStatusMessage({ text: '🧹 대본 안의 모든 감정 태그를 깨끗하게 제거했습니다.' });
+  // Batch cast apply (replace all female or male rows with newly selected default cast)
+  const applyCastToGender = (gender: 'female' | 'male', newVoiceId: string) => {
+    setLineRows((prev) =>
+      prev.map((row) => {
+        const v = getVoiceById(row.voiceId);
+        if ((v?.gender || 'female') === gender) {
+          return { ...row, voiceId: newVoiceId };
+        }
+        return row;
+      })
+    );
+    const chosen = getVoiceById(newVoiceId);
+    setStatusMessage({
+      text: `🎭 모든 ${gender === 'female' ? '여성' : '남성'} 대사 목소리를 [${chosen?.shortLabel || newVoiceId}]로 일괄 변경했습니다.`,
+    });
   };
 
+  // Auto-assign concrete emotion presets to every row so admin can review & tweak each line
+  const handleAutoAssignAllEmotions = () => {
+    setLineRows((prev) =>
+      prev.map((row) => ({
+        ...row,
+        emotionTag: inferEmotionPreset(row.text),
+      }))
+    );
+    setStatusMessage({
+      text: '✨ 각 대사의 맥락에 맞는 ElevenLabs v4 감정 태그를 왼쪽 선택지에 자동 배정했습니다. 원하는 줄만 골라 바꿔 보세요!',
+    });
+  };
+
+  const handleClearAllEmotions = () => {
+    setLineRows((prev) =>
+      prev.map((row) => ({
+        ...row,
+        emotionTag: 'none',
+        text: stripTags(row.text),
+      }))
+    );
+    setStatusMessage({ text: '🧹 모든 대사의 감정 태그를 [태그 없음(담백)]으로 초기화했습니다.' });
+  };
+
+  // Quick inline tag insertion into currently focused row (great for [pause] or [laughs] mid-sentence)
+  const handleQuickInsertTagIntoFocusedRow = (tag: string) => {
+    const targetId = focusedRowId || lineRows[0]?.id;
+    if (!targetId) return;
+    setLineRows((prev) =>
+      prev.map((row) => {
+        if (row.id !== targetId) return row;
+        // If it's a pacing/reaction tag like [pause]/[laughs]/[sighs], append inline; otherwise set row's emotionTag
+        if (tag === '[pause]' || tag === '[laughs]' || tag === '[sighs]') {
+          return { ...row, text: `${row.text.trim()} ${tag} `.trimStart() };
+        }
+        return { ...row, emotionTag: tag };
+      })
+    );
+  };
+
+  const handleParseRawPaste = () => {
+    const parsed = parseScriptIntoRows(
+      rawPasteText,
+      defaultFemaleVoiceId,
+      defaultMaleVoiceId,
+      'dialogue'
+    );
+    setLineRows(parsed);
+    setFocusedRowId(parsed[0]?.id || null);
+    setShowRawPasteBox(false);
+    setStatusMessage({
+      text: `✅ 원문 대본을 ${parsed.length}개 대사 줄로 분리했습니다. 왼쪽 드롭다운에서 각 줄의 목소리와 감정을 지정해 보세요!`,
+    });
+  };
+
+  // Free browser TTS preview
   const handleBrowserPreview = () => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (isPreviewSpeaking) {
@@ -226,9 +385,8 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
       return;
     }
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(
-      stripTagsFromScript(scriptText).replace(/여자:|남자:/g, '')
-    );
+    const combined = lineRows.map((r) => stripTags(r.text)).join(' ');
+    const utter = new SpeechSynthesisUtterance(combined);
     utter.lang = 'ko-KR';
     utter.rate = 0.95;
     utter.onend = () => setIsPreviewSpeaking(false);
@@ -237,24 +395,74 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     window.speechSynthesis.speak(utter);
   };
 
-  const handleGenerateAiAudio = async () => {
-    if (!scriptText.trim()) {
-      setStatusMessage({ text: '음원으로 만들 대본을 먼저 입력해 주세요.', isError: true });
+  // Test just 1 single line with its assigned ElevenLabs v4 voice & emotion
+  const handleTestSingleRow = async (row: ScriptLineRow) => {
+    if (!row.text.trim()) return;
+    setTestingRowId(row.id);
+    setStatusMessage(null);
+    setSingleLineAudioUrl(null);
+    try {
+      const voice = getVoiceById(row.voiceId);
+      const res = await fetch('/api/ai/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modelId,
+          segments: [
+            {
+              voiceId: row.voiceId,
+              text: row.text.trim(),
+              emotionTag: row.emotionTag,
+              speakerLabel: voice?.gender === 'male' ? '남자' : '여자',
+            },
+          ],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.audioDataUrl) {
+        setStatusMessage({ text: data.error || '단일 대사 테스트 생성 실패', isError: true });
+        return;
+      }
+      setSingleLineAudioUrl(data.audioDataUrl);
+      setStatusMessage({
+        text: `🎧 [${voice?.name || '성우'}] 1줄 미리듣기 생성 완료 (${data.usedModelId})!`,
+      });
+    } catch {
+      setStatusMessage({ text: '단일 대사 테스트 중 네트워크 오류가 발생했습니다.', isError: true });
+    } finally {
+      setTestingRowId(null);
+    }
+  };
+
+  // Generate full stitched MP3 across all rows with per-line voice & emotion!
+  const handleGenerateFullAudio = async () => {
+    const validRows = lineRows.filter((r) => r.text.trim().length > 0);
+    if (validRows.length === 0) {
+      setStatusMessage({ text: '음원으로 변환할 대사를 1줄 이상 입력해 주세요.', isError: true });
       return;
     }
     setIsGenerating(true);
     setStatusMessage(null);
 
     try {
+      const segments = validRows.map((r) => {
+        const voice = getVoiceById(r.voiceId);
+        return {
+          voiceId: r.voiceId,
+          text: r.text.trim(),
+          emotionTag: r.emotionTag,
+          speakerLabel: voice?.gender === 'male' ? '남자' : '여자',
+        };
+      });
+
       const res = await fetch('/api/ai/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          script: scriptText,
-          voiceMode,
           modelId,
-          emotionMode,
-          selectedEmotionTag,
+          segments,
+          defaultFemaleVoiceId,
+          defaultMaleVoiceId,
           targetKey: selectedTargetKey,
         }),
       });
@@ -274,11 +482,11 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
 
       if (data.engine === 'elevenlabs') {
         setStatusMessage({
-          text: `🎉 ElevenLabs [${data.usedModelId}] 스튜디오 음원 생성 완료! 아래 플레이어에서 확인 후 [저장·연결]을 눌러주세요.`,
+          text: `🎉 ElevenLabs [${data.usedModelId}] 총 ${validRows.length}개 대사 멀티 보이스 합성 완료! 아래 플레이어에서 확인 후 [저장·연결]을 눌러주세요.`,
         });
       } else {
         setStatusMessage({
-          text: `⚠️ ElevenLabs 호출 실패(${data.fallbackReason || '키/모델 확인 필요'})로 Gemini 2.5 백업 음원으로 생성되었습니다. ElevenLabs API 키 상태를 확인해 주세요.`,
+          text: `⚠️ ElevenLabs 호출 실패(${data.fallbackReason || '키/모델 확인 필요'})로 Gemini 2.5 백업 음원으로 생성되었습니다.`,
           isError: true,
         });
       }
@@ -304,8 +512,8 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     const res = saveStoredAudioTrack({
       targetKey: activeTarget.key,
       label: activeTarget.label,
-      script: scriptText,
-      voiceMode,
+      script: serializeRowsToScript(lineRows),
+      voiceMode: 'dialogue',
       audioUrl: finalUrl,
       engine: engineOverride || generatedEngine,
       updatedAt: new Date().toISOString(),
@@ -331,20 +539,20 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
 
   return (
     <div className="bg-gradient-to-br from-sky-50 via-white to-indigo-50 rounded-3xl p-5 sm:p-7 border border-sky-200 shadow-sm space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-200/70 pb-3">
+      {/* Header + Engine Picker */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/70 pb-3">
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 text-white text-[10px] font-black">
-            <Headphones className="w-3 h-3" /> ElevenLabs v4 · 관리자 전용 듣기 음원 스튜디오
+            <Headphones className="w-3 h-3" /> ElevenLabs v4 · 17인 멀티 보이스 디렉터 스튜디오
           </span>
           <h4 className="text-base font-black text-slate-900 mt-1">
-            🎙️ 듣기 문제 &amp; 대화문 AI 음원 생성기 (감정 태그 지원)
+            🎙️ 대사별 목소리(17종) &amp; 감정 태그 듣기 음원 생성기
           </h4>
           <p className="text-xs text-slate-600">
-            ElevenLabs v4 엔진으로 감정 태그(`[warmly]`, `[curious]`, `[worried]`)가 살아있는 실전 TOPIK 듣기 MP3를 생성·연결합니다.
+            각 대사 왼쪽에서 <strong>서울·경상·전라·충청 17명 성우</strong>와 <strong>감정 태그</strong>를 개별 지정해 실전 TOPIK 듣기 MP3를 합성합니다.
           </p>
         </div>
 
-        {/* Engine Selector */}
         <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-sky-200 text-[11px] font-bold">
           {(
             [
@@ -404,162 +612,296 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         </div>
       </div>
 
-      {/* 2. Voice Mode Selector */}
-      <div className="space-y-1.5">
-        <label className="text-xs font-black text-slate-700 block">2. 성우 / 대화 모드 선택</label>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {(
-            [
-              {
-                id: 'dialogue',
-                label: '👩👨 남·여 2인 실전 대화',
-                desc: '대본에 "여자:", "남자:" 포함 시 성우 자동 전환',
-              },
-              {
-                id: 'female',
-                label: '👩 여성 성우 1인 (표준)',
-                desc: '안내문·단독 지문·TOPIK 아나운서 톤',
-              },
-              {
-                id: 'male',
-                label: '👨 남성 성우 1인 (대표님 보이스)',
-                desc: '뉴스·남성 화자 지문 낭독용',
-              },
-            ] as const
-          ).map((vm) => (
-            <button
-              key={vm.id}
-              type="button"
-              onClick={() => setVoiceMode(vm.id)}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                voiceMode === vm.id
-                  ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
-                  : 'bg-white text-slate-800 border-slate-200 hover:border-sky-300'
-              }`}
-            >
-              <div className="text-xs font-black">{vm.label}</div>
-              <div
-                className={`text-[10px] mt-0.5 ${
-                  voiceMode === vm.id ? 'text-sky-100' : 'text-slate-500'
-                }`}
-              >
-                {vm.desc}
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 3. Emotion Tag Mode & One-Click Palette */}
-      <div className="p-4 rounded-2xl bg-white border border-indigo-200/80 space-y-3 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
-            <Wand2 className="w-3.5 h-3.5 text-indigo-600" />
-            <span>3. 🎭 ElevenLabs v4 감정·연출 태그 설정</span>
-          </label>
-          <div className="flex items-center gap-1.5">
+      {/* 2. Quick Default Cast Bar (여성 7명 / 남성 10명 일괄 배정) */}
+      <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-2.5">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+            <Users className="w-3.5 h-3.5 text-indigo-600" />
+            <span>2. 기본 배역 일괄 캐스팅 (17인 성우진)</span>
+          </span>
+          <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
-              onClick={handleApplyAutoTagsPreview}
+              onClick={handleAutoAssignAllEmotions}
               className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
             >
-              <Sparkles className="w-3 h-3" />
-              <span>대본에 자동 태그 입히기</span>
+              <Wand2 className="w-3 h-3" />
+              <span>전 대사 감정 자동 배정</span>
             </button>
             <button
               type="button"
-              onClick={handleStripTags}
+              onClick={handleClearAllEmotions}
               className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             >
               <Eraser className="w-3 h-3" />
-              <span>태그 지우기</span>
+              <span>감정 초기화</span>
             </button>
-          </div>
-        </div>
-
-        {/* 3 Emotion Modes */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px] font-bold">
-          {(
-            [
-              { id: 'auto', label: '✨ 자동 추천 (문맥별 자동 배정)' },
-              { id: 'manual', label: '🎛️ 직접 선택 / 커서 위치 삽입' },
-              { id: 'none', label: '🎙️ 태그 없음 (담백한 아나운서)' },
-            ] as { id: EmotionMode; label: string }[]
-          ).map((em) => (
             <button
-              key={em.id}
               type="button"
-              onClick={() => setEmotionMode(em.id)}
-              className={`py-2 px-3 rounded-xl border transition-all cursor-pointer ${
-                emotionMode === em.id
-                  ? 'bg-indigo-600 text-white border-indigo-600 font-black'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-              }`}
+              onClick={() => {
+                setRawPasteText(serializeRowsToScript(lineRows));
+                setShowRawPasteBox((v) => !v);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             >
-              {em.label}
+              <FileText className="w-3 h-3" />
+              <span>{showRawPasteBox ? '원문 입력 닫기' : '원문 통째로 붙여넣기'}</span>
             </button>
-          ))}
-        </div>
-
-        {/* Clickable Emotion Tag Palette */}
-        <div className="space-y-1.5">
-          <p className="text-[11px] text-slate-500">
-            아래 버튼을 누르면 <strong>대본의 현재 커서 위치에 감정 태그가 바로 삽입</strong>되며 직접 선택 모드로 전환됩니다:
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {EMOTION_TAG_PRESETS.map((preset) => {
-              const isPicked = emotionMode === 'manual' && selectedEmotionTag === preset.tag;
-              return (
-                <button
-                  key={preset.tag}
-                  type="button"
-                  onClick={() => handleInsertEmotionTag(preset.tag)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all flex items-center gap-1 cursor-pointer ${
-                    isPicked
-                      ? 'bg-pink-600 text-white border-pink-600 shadow-xs'
-                      : 'bg-slate-50 hover:bg-indigo-50 text-slate-800 border-slate-200 hover:border-indigo-300'
-                  }`}
-                  title={`클릭하여 ${preset.tag} 삽입`}
-                >
-                  <span>{preset.emoji}</span>
-                  <span>{preset.labelKo}</span>
-                  <span className={`font-mono text-[10px] ${isPicked ? 'text-pink-100' : 'text-slate-400'}`}>
-                    {preset.tag}
-                  </span>
-                </button>
-              );
-            })}
           </div>
         </div>
-      </div>
 
-      {/* 4. Script Textarea */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <label className="text-xs font-black text-slate-700">
-            4. 듣기 대본 편집 (2인 대화 시 줄 앞에 &ldquo;여자:&rdquo; / &ldquo;남자:&rdquo; 표기)
-          </label>
-          <span className="text-[11px] font-mono text-slate-500">{scriptText.length}자</span>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {/* Default Female Selector */}
+          <div className="flex items-center gap-1.5 bg-pink-50/70 border border-pink-200 p-2 rounded-xl">
+            <span className="text-[11px] font-black text-pink-900 shrink-0 px-1">👩 여성:</span>
+            <select
+              value={defaultFemaleVoiceId}
+              onChange={(e) => setDefaultFemaleVoiceId(e.target.value)}
+              className="flex-1 text-xs font-bold bg-white border border-pink-200 rounded-lg px-2 py-1.5 text-slate-800"
+            >
+              {FEMALE_VOICES.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.shortLabel}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => applyCastToGender('female', defaultFemaleVoiceId)}
+              className="px-2.5 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-black shrink-0 cursor-pointer"
+            >
+              일괄 적용
+            </button>
+          </div>
+
+          {/* Default Male Selector */}
+          <div className="flex items-center gap-1.5 bg-sky-50/70 border border-sky-200 p-2 rounded-xl">
+            <span className="text-[11px] font-black text-sky-900 shrink-0 px-1">👨 남성:</span>
+            <select
+              value={defaultMaleVoiceId}
+              onChange={(e) => setDefaultMaleVoiceId(e.target.value)}
+              className="flex-1 text-xs font-bold bg-white border border-sky-200 rounded-lg px-2 py-1.5 text-slate-800"
+            >
+              {MALE_VOICES.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.shortLabel}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => applyCastToGender('male', defaultMaleVoiceId)}
+              className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black shrink-0 cursor-pointer"
+            >
+              일괄 적용
+            </button>
+          </div>
         </div>
-        <textarea
-          ref={textareaRef}
-          rows={5}
-          value={scriptText}
-          onChange={(e) => setScriptText(e.target.value)}
-          placeholder={
-            '예:\n여자: [curious] 민수 씨, 내일 몇 시에 만날까요?\n남자: [warmly] 오후 2시에 학교 앞 카페에서 만납시다.'
-          }
-          className="w-full p-3.5 rounded-2xl border border-slate-300 bg-white text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-sky-500 font-sans"
-        />
+
+        {/* Optional Bulk Raw Script Paste Box */}
+        {showRawPasteBox && (
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-300 space-y-2">
+            <p className="text-[11px] font-bold text-slate-700">
+              전체 대본을 붙여넣고 [대사별로 자동 분리]를 누르면 각 줄 왼쪽에 목소리·감정 선택지가 생깁니다:
+            </p>
+            <textarea
+              rows={5}
+              value={rawPasteText}
+              onChange={(e) => setRawPasteText(e.target.value)}
+              placeholder={'여자: 민수 씨, 내일 몇 시에 만날까요?\n남자: 오후 2시에 카페에서 만납시다.'}
+              className="w-full p-2.5 rounded-xl border border-slate-300 bg-white text-xs leading-relaxed"
+            />
+            <button
+              type="button"
+              onClick={handleParseRawPaste}
+              className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer"
+            >
+              ✨ 대사별로 자동 분리하기
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* 5. Action Buttons */}
-      <div className="flex flex-wrap items-center gap-2.5">
+      {/* 3. Per-Line Script Editor (대본 왼쪽에 각 대사별 목소리 + 감정 선택지!) */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <label className="text-xs font-black text-slate-800">
+            3. 대사별 목소리 &amp; 감정 디렉팅 ({lineRows.length}줄)
+          </label>
+          {/* Quick Emotion Palette for Focused Row */}
+          <div className="flex items-center gap-1 flex-wrap">
+            <span className="text-[10px] font-bold text-slate-500 mr-1">선택한 줄 빠른 적용:</span>
+            {EMOTION_TAG_PRESETS.slice(0, 7).map((p) => (
+              <button
+                key={p.tag}
+                type="button"
+                onClick={() => handleQuickInsertTagIntoFocusedRow(p.tag)}
+                className="px-2 py-0.5 rounded-md bg-white hover:bg-indigo-50 border border-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer"
+                title={`선택한 대사에 ${p.tag} 적용`}
+              >
+                {p.emoji} {p.labelKo}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => handleQuickInsertTagIntoFocusedRow('[pause]')}
+              className="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[10px] font-bold text-amber-900 cursor-pointer"
+              title="선택한 대사에 [pause] 삽입"
+            >
+              ⏸️ 멈춤
+            </button>
+          </div>
+        </div>
+
+        {/* Per-Line Rows */}
+        <div className="space-y-2.5">
+          {lineRows.map((row, idx) => {
+            const voiceMeta = getVoiceById(row.voiceId);
+            const isFemale = (voiceMeta?.gender || 'female') === 'female';
+            const isFocused = focusedRowId === row.id;
+
+            return (
+              <div
+                key={row.id}
+                onClick={() => setFocusedRowId(row.id)}
+                className={`p-3 rounded-2xl border transition-all flex flex-col md:flex-row gap-3 ${
+                  isFocused
+                    ? 'bg-white border-indigo-400 ring-2 ring-indigo-500/15 shadow-sm'
+                    : 'bg-white/90 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                {/* LEFT COLUMN: 각 대사별 목소리(17종) & 감정 선택지 */}
+                <div className="w-full md:w-64 shrink-0 space-y-2">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span
+                      className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                        isFemale
+                          ? 'bg-pink-100 text-pink-800'
+                          : 'bg-sky-100 text-sky-800'
+                      }`}
+                    >
+                      #{idx + 1} · {isFemale ? '여성' : '남성'} ({voiceMeta?.region || '서울'})
+                    </span>
+                    <button
+                      type="button"
+                      disabled={testingRowId === row.id || !row.text.trim()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleTestSingleRow(row);
+                      }}
+                      className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-800 disabled:opacity-40 text-[10px] font-black flex items-center gap-1 cursor-pointer"
+                      title="이 대사 1줄만 ElevenLabs v4로 미리 들어보기"
+                    >
+                      {testingRowId === row.id ? (
+                        <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                      ) : (
+                        <Play className="w-2.5 h-2.5" />
+                      )}
+                      <span>1줄 테스트</span>
+                    </button>
+                  </div>
+
+                  {/* 17-Voice Selector */}
+                  <select
+                    value={row.voiceId}
+                    onChange={(e) => updateRow(row.id, { voiceId: e.target.value })}
+                    className={`w-full text-xs font-bold rounded-xl px-2.5 py-2 border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                      isFemale
+                        ? 'bg-pink-50/40 border-pink-200 text-slate-900'
+                        : 'bg-sky-50/40 border-sky-200 text-slate-900'
+                    }`}
+                  >
+                    <optgroup label="👩 여성 성우 (7명)">
+                      {FEMALE_VOICES.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.shortLabel}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="👨 남성 성우 (10명)">
+                      {MALE_VOICES.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.shortLabel}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+
+                  {/* Per-Line Emotion Tag Selector */}
+                  <select
+                    value={row.emotionTag}
+                    onChange={(e) => updateRow(row.id, { emotionTag: e.target.value })}
+                    className="w-full text-[11px] font-bold rounded-xl px-2.5 py-1.5 border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="auto">✨ 감정: 문맥 자동 추천</option>
+                    <option value="none">🎙️ 감정: 태그 없음 (담백)</option>
+                    {EMOTION_TAG_PRESETS.map((p) => (
+                      <option key={p.tag} value={p.tag}>
+                        {p.emoji} {p.labelKo} {p.tag}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* RIGHT COLUMN: 대사 텍스트 입력 + 줄 추가/삭제 */}
+                <div className="flex-1 flex flex-col justify-between gap-2">
+                  <textarea
+                    rows={2}
+                    value={row.text}
+                    onFocus={() => setFocusedRowId(row.id)}
+                    onChange={(e) => updateRow(row.id, { text: e.target.value })}
+                    placeholder="이 성우가 읽을 한국어 대사를 입력하세요 (중간에 [pause]나 [laughs]를 직접 넣어도 됩니다)"
+                    className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white text-xs sm:text-sm leading-relaxed text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="text-slate-400 font-mono">{row.text.length}자</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addRowAfter(idx);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>아래 대사 추가</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteRow(row.id);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>삭제</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Single-Line Quick Test Player */}
+      {singleLineAudioUrl && (
+        <div className="p-3 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-col sm:flex-row items-center gap-3">
+          <span className="text-xs font-black text-indigo-900 shrink-0">🎧 1줄 테스트 재생:</span>
+          <audio controls autoPlay src={singleLineAudioUrl} className="w-full h-9" />
+        </div>
+      )}
+
+      {/* 4. Main Generate Action Buttons */}
+      <div className="flex flex-wrap items-center gap-2.5 pt-1">
         <button
           type="button"
-          onClick={handleGenerateAiAudio}
+          onClick={handleGenerateFullAudio}
           disabled={isGenerating}
-          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 disabled:opacity-50 text-white text-xs font-black shadow-sm flex items-center gap-2 cursor-pointer"
+          className="px-5 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black shadow-md flex items-center gap-2 cursor-pointer"
         >
           {isGenerating ? (
             <RefreshCw className="w-4 h-4 animate-spin" />
@@ -567,14 +909,16 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
             <Sparkles className="w-4 h-4" />
           )}
           <span>
-            {isGenerating ? `${modelId} 성우 음원 합성 중...` : `🎙️ ElevenLabs (${modelId}) 음원 생성`}
+            {isGenerating
+              ? `${modelId} 멀티 보이스 합성 중... (${lineRows.length}줄)`
+              : `🎙️ ElevenLabs (${modelId}) 전체 ${lineRows.length}줄 음원 생성`}
           </span>
         </button>
 
         <button
           type="button"
           onClick={handleBrowserPreview}
-          className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
         >
           {isPreviewSpeaking ? (
             <VolumeX className="w-4 h-4 text-rose-600" />
@@ -603,12 +947,12 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         </div>
       )}
 
-      {/* 6. Audio Preview Player + Download + Connect */}
+      {/* 5. Full Audio Preview Player + Download + Connect */}
       {generatedAudioUrl && (
         <div className="p-4 rounded-2xl bg-white border-2 border-emerald-200 space-y-3 shadow-xs">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-black text-emerald-900 flex items-center gap-2">
-              <span>🎧 생성/연결된 음원 미리듣기</span>
+              <span>🎧 생성/연결된 전체 음원 미리듣기</span>
               {generatedModelLabel && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800">
                   엔진: {generatedModelLabel}
@@ -651,7 +995,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         </div>
       )}
 
-      {/* 7. Direct External MP3/WAV URL Attachment */}
+      {/* 6. Direct External MP3/WAV URL Attachment */}
       <div className="pt-2 border-t border-sky-200/70 space-y-1.5">
         <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
           <Link2 className="w-3.5 h-3.5 text-slate-500" />
