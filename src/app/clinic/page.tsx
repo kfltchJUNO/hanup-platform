@@ -31,6 +31,7 @@ import {
 import { useHanUp, isMasterEmail } from '../../context/HanUpContext';
 import { ItemBankQuestion } from '../../types/hanup';
 import { SupportedLanguage } from '../../lib/i18n';
+import { getStoredAudioTrack } from '../../lib/audioStore';
 
 type BankMode = 'drill' | 'mock' | 'wrong';
 type LevelFilter = 'all' | 'topik1' | 'topik2_mid' | 'topik2_adv' | 'writing53';
@@ -518,48 +519,60 @@ export default function TopikItemBankPage() {
           )}
         </div>
 
-        {/* Listening TTS Audio Bar */}
-        {isListening && (
-          <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Volume2 className="w-4 h-4 text-sky-700 shrink-0" />
-              <span className="text-xs font-black text-sky-950">실전 듣기 음성 재생 (한국어 TTS)</span>
+        {/* Listening Audio Bar (Studio MP3/WAV priority + Korean TTS fallback) */}
+        {isListening && (() => {
+          const studioAudio = getStoredAudioTrack(q.itemId);
+          return (
+            <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Volume2 className="w-4 h-4 text-sky-700 shrink-0" />
+                  <span className="text-xs font-black text-sky-950">
+                    {studioAudio ? '🎙️ 스튜디오 실전 듣기 음원' : '실전 듣기 음성 재생 (한국어 TTS)'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {!studioAudio && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleSpeakQuestion(q, 1.0)}
+                        className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Play className="w-3 h-3" /> 1.0배속
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSpeakQuestion(q, 0.8)}
+                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-sky-100 text-sky-800 border border-sky-300 text-[11px] font-bold cursor-pointer"
+                      >
+                        🐢 0.8배속
+                      </button>
+                      {isSpeaking && (
+                        <button
+                          type="button"
+                          onClick={handleStopSpeech}
+                          className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Square className="w-3 h-3" /> 정지
+                        </button>
+                      )}
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setBlindScripts((prev) => ({ ...prev, [q.itemId]: !prev[q.itemId] }))}
+                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    {isBlind ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                    <span>{isBlind ? '대본 보기' : '대본 가리기'}</span>
+                  </button>
+                </div>
+              </div>
+              {studioAudio && <audio controls src={studioAudio.audioUrl} className="w-full h-9" />}
             </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onClick={() => handleSpeakQuestion(q, 1.0)}
-                className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-              >
-                <Play className="w-3 h-3" /> 1.0배속
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSpeakQuestion(q, 0.8)}
-                className="px-2.5 py-1 rounded-lg bg-white hover:bg-sky-100 text-sky-800 border border-sky-300 text-[11px] font-bold cursor-pointer"
-              >
-                🐢 0.8배속
-              </button>
-              {isSpeaking && (
-                <button
-                  type="button"
-                  onClick={handleStopSpeech}
-                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <Square className="w-3 h-3" /> 정지
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setBlindScripts((prev) => ({ ...prev, [q.itemId]: !prev[q.itemId] }))}
-                className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-              >
-                {isBlind ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                <span>{isBlind ? '대본 보기' : '대본 가리기'}</span>
-              </button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Question Stem */}
         <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-900 font-medium">

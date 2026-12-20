@@ -71,6 +71,7 @@ import { EBookReaderSpread } from '../../../../components/EBookReaderSpread';
 import { Topik53ChartSvg } from '../../../../components/Topik53ChartSvg';
 import { ALL_SYLLABUS_CHAPTERS } from '../../../../mock/syllabusData';
 import { TOPIK_PREP_MINI_WRITING_TASKS } from '../../../../mock/topikPrepData';
+import { TOPIK_PREP_RICH_CONTENT } from '../../../../mock/topikPrepRichContent';
 import { TOPIK_CHALLENGE_WRITING5152_TASKS } from '../../../../mock/topikChallengeData';
 import { TOPIK_MASTER_ESSAY_DRILLS } from '../../../../mock/topikMasterData';
 import {
@@ -1141,6 +1142,7 @@ export default function SmartStudyViewerPage() {
 
           <EBookReaderSpread
             currentBlock={currentBlock}
+            seriesId={seriesId}
             seriesTitle={currentSeries.titleKo}
             chapterTitle={currentSyllabusChapter?.titleKo || currentBlock.title}
             chapterNumber={chapterIndex + 1}
@@ -1159,6 +1161,9 @@ export default function SmartStudyViewerPage() {
             hasNextChapter={Boolean(nextChapter)}
             isPreviewMode={Boolean(accessStatus.isPreviewOnly)}
             onUnlockFullAccess={openPaywallModal}
+            prepRichContent={TOPIK_PREP_RICH_CONTENT[chapterId] || null}
+            prepMiniTask={TOPIK_PREP_MINI_WRITING_TASKS[chapterId] || null}
+            chapterItems={[...listeningQuestions, ...readingQuestions]}
           />
 
           {/* Chapter Verification Quiz (Prep, Challenge, Master & Writing #53 Special) */}

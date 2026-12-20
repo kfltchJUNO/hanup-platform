@@ -29,6 +29,7 @@ import {
   SyllabusChapter,
 } from '../../../mock/syllabusData';
 import { TRACK_B_CURRICULUM } from '../../../mock/trackBCurriculumData';
+import { ListeningAudioStudioPanel } from '../../../components/admin/ListeningAudioStudioPanel';
 
 type TemplateType =
   | 'dialogue_conversation'
@@ -36,7 +37,7 @@ type TemplateType =
   | 'academic_essay_writing';
 
 export default function TextbookEditorPage() {
-  const { authoringBlocks, saveAuthoringBlock, currentUser, openAuthModal } = useHanUp();
+  const { authoringBlocks, saveAuthoringBlock, itemBank, currentUser, openAuthModal } = useHanUp();
   const isMaster = isMasterEmail(currentUser.email);
 
   // 1. Series & Chapter Selection State (All hooks declared unconditionally before any return)
@@ -1181,6 +1182,30 @@ ${audSummary}
               </div>
             </div>
           </div>
+
+          {/* Section 2.5: Admin Listening Audio Studio (AI TTS & MP3 Attachment) */}
+          <ListeningAudioStudioPanel
+            seriesId={selectedSeriesId}
+            chapterId={currentChapterMeta.chapterId}
+            chapterTitle={title || currentChapterMeta.titleKo}
+            chapterPassage={koContent}
+            chapterItems={itemBank.filter((it) => {
+              const cid = currentChapterMeta.chapterId;
+              if (cid.startsWith('ch_prep_')) {
+                return it.itemId.startsWith(`item_prep_${cid.replace('ch_prep_', '')}_`);
+              }
+              if (cid.startsWith('ch_chal_')) {
+                return it.itemId.startsWith(`item_chal_${cid.replace('ch_chal_', '')}_`);
+              }
+              if (cid.startsWith('ch_mast_')) {
+                return it.itemId.startsWith(`item_mast_${cid.replace('ch_mast_', '')}_`);
+              }
+              if (cid.startsWith('ch_w53_')) {
+                return it.itemId.startsWith(`item_w53_${cid.replace('ch_w53_', '')}_`);
+              }
+              return false;
+            })}
+          />
 
           {/* Section 3: Writing / Speaking Practice & SoriTutor Dictation Config */}
           <div className="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200 shadow-sm space-y-4">
