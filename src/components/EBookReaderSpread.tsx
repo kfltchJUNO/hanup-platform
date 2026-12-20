@@ -512,7 +512,9 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => speakText(q.questionStem, `item_${q.itemId}`, 1.0)}
+                    onClick={() =>
+                      speakText(q.passageOrAudioText || q.passage || q.questionStem, `item_${q.itemId}`, 1.0)
+                    }
                     className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <Play className="w-3 h-3" />
@@ -520,7 +522,13 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => speakText(q.questionStem, `item_slow_${q.itemId}`, 0.8)}
+                    onClick={() =>
+                      speakText(
+                        q.passageOrAudioText || q.passage || q.questionStem,
+                        `item_slow_${q.itemId}`,
+                        0.8
+                      )
+                    }
                     className="px-2 py-1 rounded-lg bg-white border border-sky-300 text-sky-800 text-[11px] font-bold cursor-pointer"
                   >
                     🐢 0.8x
@@ -541,15 +549,26 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
           </div>
         )}
 
-        {/* Stem */}
+        {/* Stem + Passage / Text Message Box */}
         {isListeningItem && isBlind && !checked ? (
-          <div className="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-[11px] text-slate-500">
-            🎧 실전 듣기 모드 — 음성을 듣고 아래 보기에서 정답을 고르세요! (채점 후 대본 자동 공개)
+          <div className="space-y-2">
+            <p className="text-xs font-bold text-slate-800">{q.questionStem}</p>
+            <div className="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-[11px] text-slate-500">
+              🎧 실전 듣기 모드 — 음성을 듣고 아래 보기에서 정답을 고르세요! (채점 후 대본 자동 공개)
+            </div>
           </div>
         ) : (
-          <p className="text-xs leading-relaxed whitespace-pre-line font-medium text-slate-800 bg-slate-50 p-3 rounded-xl border border-slate-100">
-            {q.questionStem}
-          </p>
+          <div className="space-y-2">
+            <p className="text-xs leading-relaxed whitespace-pre-line font-bold text-slate-900 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+              {q.questionStem}
+            </p>
+            {(q.passageOrAudioText || q.passage) &&
+              (q.passageOrAudioText || q.passage) !== q.questionStem && (
+                <div className="p-3.5 rounded-xl bg-indigo-50/60 border-2 border-indigo-200/80 text-xs sm:text-sm leading-relaxed whitespace-pre-line font-medium text-slate-900 shadow-xs">
+                  {q.passageOrAudioText || q.passage}
+                </div>
+              )}
+          </div>
         )}
 
         {/* Options */}

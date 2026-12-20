@@ -587,10 +587,10 @@ export default function TopikItemBankPage() {
           );
         })()}
 
-        {/* Question Stem */}
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-900 font-medium">
+        {/* Question Stem + Passage / Message Box */}
+        <div className="space-y-2.5">
           {isListening && isBlind && !isSubmitted ? (
-            <div className="py-5 text-center space-y-1.5">
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-center space-y-1.5">
               <Volume2 className="w-7 h-7 text-sky-500 mx-auto" />
               <p className="text-xs font-black text-slate-700">
                 실전 듣기 모드 — 대본이 가려져 있습니다.
@@ -600,7 +600,17 @@ export default function TopikItemBankPage() {
               </p>
             </div>
           ) : (
-            renderFormattedStem(q.questionStem || q.passage || '')
+            <>
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-900 font-semibold">
+                {renderFormattedStem(q.questionStem || q.passage || '')}
+              </div>
+              {(q.passageOrAudioText || q.passage) &&
+                (q.passageOrAudioText || q.passage) !== q.questionStem && (
+                  <div className="p-4 rounded-xl bg-indigo-50/60 border-2 border-indigo-200/80 text-sm text-slate-900 font-medium whitespace-pre-line leading-relaxed shadow-xs">
+                    {renderFormattedStem(q.passageOrAudioText || q.passage || '')}
+                  </div>
+                )}
+            </>
           )}
         </div>
 
@@ -1196,8 +1206,16 @@ export default function TopikItemBankPage() {
                           )}
                         </div>
 
-                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-900">
-                          {renderFormattedStem(q.questionStem || q.passage || '')}
+                        <div className="space-y-2">
+                          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-900 font-semibold">
+                            {renderFormattedStem(q.questionStem || q.passage || '')}
+                          </div>
+                          {(q.passageOrAudioText || q.passage) &&
+                            (q.passageOrAudioText || q.passage) !== q.questionStem && (
+                              <div className="p-4 rounded-xl bg-indigo-50/60 border-2 border-indigo-200/80 text-sm text-slate-900 font-medium whitespace-pre-line leading-relaxed">
+                                {renderFormattedStem(q.passageOrAudioText || q.passage || '')}
+                              </div>
+                            )}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1342,9 +1360,17 @@ export default function TopikItemBankPage() {
                           </span>
                         </div>
 
-                        <p className="text-xs sm:text-sm text-slate-800 whitespace-pre-line bg-slate-50 p-3 rounded-xl">
-                          {q.questionStem}
-                        </p>
+                        <div className="space-y-1.5">
+                          <p className="text-xs sm:text-sm text-slate-800 whitespace-pre-line bg-slate-50 p-3 rounded-xl font-semibold">
+                            {q.questionStem}
+                          </p>
+                          {(q.passageOrAudioText || q.passage) &&
+                            (q.passageOrAudioText || q.passage) !== q.questionStem && (
+                              <p className="text-xs sm:text-sm text-slate-900 whitespace-pre-line bg-indigo-50/70 border border-indigo-200 p-3 rounded-xl">
+                                {q.passageOrAudioText || q.passage}
+                              </p>
+                            )}
+                        </div>
 
                         <div className="flex items-center gap-1 flex-wrap">
                           {EXPLANATION_LANGS.map((l) => (
