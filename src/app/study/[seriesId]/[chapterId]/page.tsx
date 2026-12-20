@@ -1238,8 +1238,8 @@ export default function SmartStudyViewerPage() {
             chapterItems={[...listeningQuestions, ...readingQuestions]}
           />
 
-          {/* Chapter Verification Quiz (Prep, Challenge, Master & Writing #53 Special) */}
-          {readingQuestions.length > 0 && (
+          {/* Chapter Verification Quiz (Only shown below book when chapter doesn't already embed items inside 6-page E-Book Spread 3) */}
+          {readingQuestions.length > 0 && !TOPIK_PREP_RICH_CONTENT[chapterId] && (
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
@@ -1258,7 +1258,12 @@ export default function SmartStudyViewerPage() {
                   const selectedIdx = selectedAnswers[q.itemId];
                   const isCorrect = selectedIdx === q.correctIndex;
                   const showFb = showAnswerFeedback[q.itemId];
-                  const stemText = q.passage || q.questionStem;
+                  const stemText = q.questionStem || q.passage;
+                  const extraPassage =
+                    (q.passageOrAudioText || q.passage) &&
+                    (q.passageOrAudioText || q.passage) !== stemText
+                      ? q.passageOrAudioText || q.passage
+                      : null;
                   const explText =
                     q.multilingualExplanations?.[lang] || q.explanation || q.explanationKo;
 
@@ -1272,8 +1277,13 @@ export default function SmartStudyViewerPage() {
                       </div>
 
                       {stemText && (
-                        <div className="p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 leading-relaxed font-sans whitespace-pre-line">
+                        <div className="p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 font-semibold leading-relaxed font-sans whitespace-pre-line">
                           {stemText}
+                        </div>
+                      )}
+                      {extraPassage && (
+                        <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs text-slate-900 leading-relaxed font-sans whitespace-pre-line">
+                          {extraPassage}
                         </div>
                       )}
 
