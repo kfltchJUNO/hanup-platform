@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Headphones,
   Sparkles,
@@ -13,6 +13,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Link2,
+  Wand2,
+  Eraser,
 } from 'lucide-react';
 import { ItemBankQuestion } from '../../types/hanup';
 import { TOPIK_PREP_RICH_CONTENT } from '../../mock/topikPrepRichContent';
@@ -39,6 +41,51 @@ interface AudioTargetOption {
   defaultVoiceMode: 'female' | 'male' | 'dialogue';
 }
 
+type ElevenModelChoice = 'eleven_v4' | 'eleven_v4_turbo' | 'eleven_v3';
+type EmotionMode = 'auto' | 'manual' | 'none';
+
+const EMOTION_TAG_PRESETS: { tag: string; emoji: string; labelKo: string; category: string }[] = [
+  { tag: '[warmly]', emoji: '😊', labelKo: '다정하게', category: 'emotion' },
+  { tag: '[curious]', emoji: '🤔', labelKo: '궁금하게', category: 'emotion' },
+  { tag: '[excited]', emoji: '🎉', labelKo: '신나게', category: 'emotion' },
+  { tag: '[calm]', emoji: '🎙️', labelKo: '차분한 안내', category: 'emotion' },
+  { tag: '[worried]', emoji: '😟', labelKo: '걱정스럽게', category: 'emotion' },
+  { tag: '[apologetic]', emoji: '🙇', labelKo: '미안하게', category: 'emotion' },
+  { tag: '[surprised]', emoji: '😮', labelKo: '놀라며', category: 'emotion' },
+  { tag: '[softly]', emoji: '🤫', labelKo: '부드럽게', category: 'delivery' },
+  { tag: '[pause]', emoji: '⏸️', labelKo: '잠깐 멈춤', category: 'delivery' },
+  { tag: '[laughs]', emoji: '😄', labelKo: '가볍게 웃음', category: 'reaction' },
+  { tag: '[sighs]', emoji: '😮‍💨', labelKo: '한숨', category: 'reaction' },
+];
+
+function previewAutoTagScript(script: string): string {
+  return script
+    .split(/\r?\n/)
+    .map((rawLine) => {
+      const line = rawLine.trim();
+      if (!line) return '';
+      const speakerMatch = line.match(/^((?:여자|여|여성|남자|남|남성|가|나)\s*[:：]\s*)(.+)$/);
+      const prefix = speakerMatch ? speakerMatch[1] : '';
+      const body = (speakerMatch ? speakerMatch[2] : line).trim();
+      if (/^\[[a-zA-Z,\s_-]+\]/.test(body)) return `${prefix}${body}`;
+
+      let tag = '[warmly]';
+      if (/(죄송|미안|실례|부탁드립니다)/.test(body)) tag = '[apologetic]';
+      else if (/(우와|와!|정말요|축하|최고|멋지|좋아요!|기쁘|행복|신나)/.test(body)) tag = '[excited]';
+      else if (/(아프|열이|기침|감기|걱정|큰일|늦을 뻔|힘들|스트레스|불편|안 됩니다|조심)/.test(body)) tag = '[worried]';
+      else if (/(어서 오세요|감사합니다|고마워|환영|안녕하세요|반갑)/.test(body)) tag = '[warmly]';
+      else if (/(안내|공지|알려 드립니다|이용해 주십시오|규칙|점검|휴관|방송)/.test(body)) tag = '[calm]';
+      else if (/\?/.test(body) || /(어때요|있어요|인가요|할까요|어디|몇 시|무엇)/.test(body)) tag = '[curious]';
+
+      return `${prefix}${tag} ${body}`;
+    })
+    .join('\n');
+}
+
+function stripTagsFromScript(script: string): string {
+  return script.replace(/\[[a-zA-Z0-9,\s_-]{2,32}\]\s*/g, '');
+}
+
 export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps> = ({
   chapterId,
   chapterTitle,
@@ -49,14 +96,20 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
   const [selectedTargetKey, setSelectedTargetKey] = useState<string>(chapterId);
   const [scriptText, setScriptText] = useState<string>('');
   const [voiceMode, setVoiceMode] = useState<'female' | 'male' | 'dialogue'>('dialogue');
+  const [modelId, setModelId] = useState<ElevenModelChoice>('eleven_v4');
+  const [emotionMode, setEmotionMode] = useState<EmotionMode>('auto');
+  const [selectedEmotionTag, setSelectedEmotionTag] = useState<string>('[warmly]');
   const [manualAudioUrl, setManualAudioUrl] = useState<string>('');
 
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generatedAudioUrl, setGeneratedAudioUrl] = useState<string | null>(null);
-  const [generatedEngine, setGeneratedEngine] = useState<'elevenlabs' | 'gemini_tts' | 'uploaded_url'>('gemini_tts');
-  const [generatedExt, setGeneratedExt] = useState<'wav' | 'mp3'>('wav');
+  const [generatedEngine, setGeneratedEngine] = useState<'elevenlabs' | 'gemini_tts' | 'uploaded_url'>('elevenlabs');
+  const [generatedModelLabel, setGeneratedModelLabel] = useState<string>('');
+  const [generatedExt, setGeneratedExt] = useState<'wav' | 'mp3'>('mp3');
   const [statusMessage, setStatusMessage] = useState<{ text: string; isError?: boolean } | null>(null);
   const [isPreviewSpeaking, setIsPreviewSpeaking] = useState<boolean>(false);
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Build target list: Listening exam items first, then expanded dialogue, then main passage
   const targets = useMemo<AudioTargetOption[]>(() => {
@@ -69,7 +122,8 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
 
     listeningItems.forEach((item, idx) => {
       const raw = (item.passageOrAudioText || item.questionStem || '').trim();
-      const looksLikeDialogue = raw.includes('여자:') || raw.includes('남자:') || raw.includes('가:') || raw.includes('나:');
+      const looksLikeDialogue =
+        raw.includes('여자:') || raw.includes('남자:') || raw.includes('가:') || raw.includes('나:');
       list.push({
         key: item.itemId,
         label: `듣기 실전 문항 ${idx + 1} (${item.skillNameKo})`,
@@ -101,20 +155,15 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     return list;
   }, [chapterId, chapterTitle, chapterPassage, chapterItems]);
 
-  // Refresh stored tracks
   useEffect(() => {
     setStoredTracks(loadAllStoredAudioTracks());
   }, [chapterId]);
 
-  // When chapter changes, pick first listening item (or chapter itself)
   useEffect(() => {
     const first = targets[0];
-    if (first) {
-      setSelectedTargetKey(first.key);
-    }
+    if (first) setSelectedTargetKey(first.key);
   }, [chapterId, targets]);
 
-  // Sync editor fields when target changes
   useEffect(() => {
     const target = targets.find((t) => t.key === selectedTargetKey) || targets[0];
     if (!target) return;
@@ -122,12 +171,52 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     setScriptText(existing?.script || target.defaultScript);
     setVoiceMode(existing?.voiceMode || target.defaultVoiceMode);
     setGeneratedAudioUrl(existing?.audioUrl || null);
-    setGeneratedEngine(existing?.engine || 'gemini_tts');
+    setGeneratedEngine(existing?.engine || 'elevenlabs');
+    setGeneratedModelLabel('');
     setManualAudioUrl(existing?.audioUrl?.startsWith('http') ? existing.audioUrl : '');
     setStatusMessage(null);
   }, [selectedTargetKey, targets, storedTracks]);
 
   const activeTarget = targets.find((t) => t.key === selectedTargetKey) || targets[0];
+
+  // Insert emotion tag at cursor position in textarea AND select it as active tag
+  const handleInsertEmotionTag = (tag: string) => {
+    setSelectedEmotionTag(tag);
+    setEmotionMode('manual');
+
+    const el = textareaRef.current;
+    if (!el) {
+      setScriptText((prev) => `${tag} ${prev}`);
+      return;
+    }
+
+    const start = el.selectionStart ?? scriptText.length;
+    const end = el.selectionEnd ?? scriptText.length;
+    const before = scriptText.slice(0, start);
+    const after = scriptText.slice(end);
+    const insertStr = `${tag} `;
+    const next = `${before}${insertStr}${after}`;
+    setScriptText(next);
+
+    setTimeout(() => {
+      el.focus();
+      const nextPos = start + insertStr.length;
+      el.setSelectionRange(nextPos, nextPos);
+    }, 0);
+  };
+
+  const handleApplyAutoTagsPreview = () => {
+    setScriptText((prev) => previewAutoTagScript(prev));
+    setEmotionMode('manual');
+    setStatusMessage({
+      text: '✨ 문장 맥락에 맞는 ElevenLabs v4 감정 태그([curious], [warmly], [worried] 등)를 대본에 자동 삽입했습니다. 원하시는 대로 수정 후 음원을 생성해 보세요!',
+    });
+  };
+
+  const handleStripTags = () => {
+    setScriptText((prev) => stripTagsFromScript(prev));
+    setStatusMessage({ text: '🧹 대본 안의 모든 감정 태그를 깨끗하게 제거했습니다.' });
+  };
 
   const handleBrowserPreview = () => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -137,7 +226,9 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
       return;
     }
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(scriptText.replace(/여자:|남자:/g, ''));
+    const utter = new SpeechSynthesisUtterance(
+      stripTagsFromScript(scriptText).replace(/여자:|남자:/g, '')
+    );
     utter.lang = 'ko-KR';
     utter.rate = 0.95;
     utter.onend = () => setIsPreviewSpeaking(false);
@@ -161,6 +252,9 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         body: JSON.stringify({
           script: scriptText,
           voiceMode,
+          modelId,
+          emotionMode,
+          selectedEmotionTag,
           targetKey: selectedTargetKey,
         }),
       });
@@ -175,12 +269,19 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
 
       setGeneratedAudioUrl(data.audioDataUrl);
       setGeneratedEngine(data.engine === 'elevenlabs' ? 'elevenlabs' : 'gemini_tts');
+      setGeneratedModelLabel(data.usedModelId || modelId);
       setGeneratedExt(data.extension === 'mp3' ? 'mp3' : 'wav');
-      setStatusMessage({
-        text: `🎉 ${
-          data.engine === 'elevenlabs' ? 'ElevenLabs 스튜디오' : 'Gemini 2.5 한국어 성우'
-        } 음원 생성 완료! 아래 플레이어에서 확인 후 [교재에 저장]을 눌러주세요.`,
-      });
+
+      if (data.engine === 'elevenlabs') {
+        setStatusMessage({
+          text: `🎉 ElevenLabs [${data.usedModelId}] 스튜디오 음원 생성 완료! 아래 플레이어에서 확인 후 [저장·연결]을 눌러주세요.`,
+        });
+      } else {
+        setStatusMessage({
+          text: `⚠️ ElevenLabs 호출 실패(${data.fallbackReason || '키/모델 확인 필요'})로 Gemini 2.5 백업 음원으로 생성되었습니다. ElevenLabs API 키 상태를 확인해 주세요.`,
+          isError: true,
+        });
+      }
     } catch {
       setStatusMessage({ text: '음원 생성 요청 중 네트워크 오류가 발생했습니다.', isError: true });
     } finally {
@@ -188,10 +289,16 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     }
   };
 
-  const handleSaveToTarget = (urlOverride?: string, engineOverride?: 'elevenlabs' | 'gemini_tts' | 'uploaded_url') => {
+  const handleSaveToTarget = (
+    urlOverride?: string,
+    engineOverride?: 'elevenlabs' | 'gemini_tts' | 'uploaded_url'
+  ) => {
     const finalUrl = (urlOverride ?? generatedAudioUrl ?? '').trim();
     if (!finalUrl || !activeTarget) {
-      setStatusMessage({ text: '저장할 음원이 없습니다. 먼저 음원을 생성하거나 MP3 URL을 입력해 주세요.', isError: true });
+      setStatusMessage({
+        text: '저장할 음원이 없습니다. 먼저 음원을 생성하거나 MP3 URL을 입력해 주세요.',
+        isError: true,
+      });
       return;
     }
     const res = saveStoredAudioTrack({
@@ -226,15 +333,39 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     <div className="bg-gradient-to-br from-sky-50 via-white to-indigo-50 rounded-3xl p-5 sm:p-7 border border-sky-200 shadow-sm space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-200/70 pb-3">
         <div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-black">
-            <Headphones className="w-3 h-3" /> 관리자 전용 듣기 음원 스튜디오
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 text-white text-[10px] font-black">
+            <Headphones className="w-3 h-3" /> ElevenLabs v4 · 관리자 전용 듣기 음원 스튜디오
           </span>
           <h4 className="text-base font-black text-slate-900 mt-1">
-            🎙️ 듣기 문제 &amp; 대화문 AI 음원 생성기
+            🎙️ 듣기 문제 &amp; 대화문 AI 음원 생성기 (감정 태그 지원)
           </h4>
           <p className="text-xs text-slate-600">
-            TOPIK 듣기 문제 대본을 성우 음성(여성·남성·남녀 2인 대화)으로 바로 생성해 WAV/MP3로 저장하고 학생용 교재에 연결합니다.
+            ElevenLabs v4 엔진으로 감정 태그(`[warmly]`, `[curious]`, `[worried]`)가 살아있는 실전 TOPIK 듣기 MP3를 생성·연결합니다.
           </p>
+        </div>
+
+        {/* Engine Selector */}
+        <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-sky-200 text-[11px] font-bold">
+          {(
+            [
+              { id: 'eleven_v4', label: '⚡ v4 (추천)' },
+              { id: 'eleven_v4_turbo', label: 'v4 Turbo' },
+              { id: 'eleven_v3', label: 'v3' },
+            ] as { id: ElevenModelChoice; label: string }[]
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setModelId(m.id)}
+              className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                modelId === m.id
+                  ? 'bg-slate-900 text-white font-black'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -266,9 +397,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
                   {t.badge}
                 </span>
                 <span className="max-w-[240px] truncate">{t.label}</span>
-                {hasSaved && (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                )}
+                {hasSaved && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
               </button>
             );
           })}
@@ -281,9 +410,21 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {(
             [
-              { id: 'dialogue', label: '👩👨 남·여 2인 실전 대화', desc: '대본에 "여자:", "남자:" 포함 시 자동 분리' },
-              { id: 'female', label: '👩 여성 성우 1인 (표준)', desc: '안내문·단독 지문·TOPIK 아나운서 톤' },
-              { id: 'male', label: '👨 남성 성우 1인 (표준)', desc: '뉴스·남성 화자 지문 낭독용' },
+              {
+                id: 'dialogue',
+                label: '👩👨 남·여 2인 실전 대화',
+                desc: '대본에 "여자:", "남자:" 포함 시 성우 자동 전환',
+              },
+              {
+                id: 'female',
+                label: '👩 여성 성우 1인 (표준)',
+                desc: '안내문·단독 지문·TOPIK 아나운서 톤',
+              },
+              {
+                id: 'male',
+                label: '👨 남성 성우 1인 (대표님 보이스)',
+                desc: '뉴스·남성 화자 지문 낭독용',
+              },
             ] as const
           ).map((vm) => (
             <button
@@ -309,24 +450,110 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         </div>
       </div>
 
-      {/* 3. Script Textarea */}
+      {/* 3. Emotion Tag Mode & One-Click Palette */}
+      <div className="p-4 rounded-2xl bg-white border border-indigo-200/80 space-y-3 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
+            <Wand2 className="w-3.5 h-3.5 text-indigo-600" />
+            <span>3. 🎭 ElevenLabs v4 감정·연출 태그 설정</span>
+          </label>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleApplyAutoTagsPreview}
+              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>대본에 자동 태그 입히기</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleStripTags}
+              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <Eraser className="w-3 h-3" />
+              <span>태그 지우기</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 3 Emotion Modes */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px] font-bold">
+          {(
+            [
+              { id: 'auto', label: '✨ 자동 추천 (문맥별 자동 배정)' },
+              { id: 'manual', label: '🎛️ 직접 선택 / 커서 위치 삽입' },
+              { id: 'none', label: '🎙️ 태그 없음 (담백한 아나운서)' },
+            ] as { id: EmotionMode; label: string }[]
+          ).map((em) => (
+            <button
+              key={em.id}
+              type="button"
+              onClick={() => setEmotionMode(em.id)}
+              className={`py-2 px-3 rounded-xl border transition-all cursor-pointer ${
+                emotionMode === em.id
+                  ? 'bg-indigo-600 text-white border-indigo-600 font-black'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              {em.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Clickable Emotion Tag Palette */}
+        <div className="space-y-1.5">
+          <p className="text-[11px] text-slate-500">
+            아래 버튼을 누르면 <strong>대본의 현재 커서 위치에 감정 태그가 바로 삽입</strong>되며 직접 선택 모드로 전환됩니다:
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {EMOTION_TAG_PRESETS.map((preset) => {
+              const isPicked = emotionMode === 'manual' && selectedEmotionTag === preset.tag;
+              return (
+                <button
+                  key={preset.tag}
+                  type="button"
+                  onClick={() => handleInsertEmotionTag(preset.tag)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all flex items-center gap-1 cursor-pointer ${
+                    isPicked
+                      ? 'bg-pink-600 text-white border-pink-600 shadow-xs'
+                      : 'bg-slate-50 hover:bg-indigo-50 text-slate-800 border-slate-200 hover:border-indigo-300'
+                  }`}
+                  title={`클릭하여 ${preset.tag} 삽입`}
+                >
+                  <span>{preset.emoji}</span>
+                  <span>{preset.labelKo}</span>
+                  <span className={`font-mono text-[10px] ${isPicked ? 'text-pink-100' : 'text-slate-400'}`}>
+                    {preset.tag}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Script Textarea */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <label className="text-xs font-black text-slate-700">
-            3. 듣기 대본 편집 (2인 대화 시 줄 앞에 &ldquo;여자:&rdquo; / &ldquo;남자:&rdquo; 표기)
+            4. 듣기 대본 편집 (2인 대화 시 줄 앞에 &ldquo;여자:&rdquo; / &ldquo;남자:&rdquo; 표기)
           </label>
           <span className="text-[11px] font-mono text-slate-500">{scriptText.length}자</span>
         </div>
         <textarea
+          ref={textareaRef}
           rows={5}
           value={scriptText}
           onChange={(e) => setScriptText(e.target.value)}
-          placeholder={'예:\n여자: 민수 씨, 내일 몇 시에 만날까요?\n남자: 오후 2시에 학교 앞 카페에서 만납시다.'}
-          className="w-full p-3.5 rounded-2xl border border-slate-300 bg-white text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-sky-500"
+          placeholder={
+            '예:\n여자: [curious] 민수 씨, 내일 몇 시에 만날까요?\n남자: [warmly] 오후 2시에 학교 앞 카페에서 만납시다.'
+          }
+          className="w-full p-3.5 rounded-2xl border border-slate-300 bg-white text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-sky-500 font-sans"
         />
       </div>
 
-      {/* 4. Action Buttons */}
+      {/* 5. Action Buttons */}
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
@@ -339,7 +566,9 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
           ) : (
             <Sparkles className="w-4 h-4" />
           )}
-          <span>{isGenerating ? 'AI 성우 음원 합성 중...' : '🎙️ AI 실전 듣기 음원 생성'}</span>
+          <span>
+            {isGenerating ? `${modelId} 성우 음원 합성 중...` : `🎙️ ElevenLabs (${modelId}) 음원 생성`}
+          </span>
         </button>
 
         <button
@@ -347,8 +576,12 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
           onClick={handleBrowserPreview}
           className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
         >
-          {isPreviewSpeaking ? <VolumeX className="w-4 h-4 text-rose-600" /> : <Volume2 className="w-4 h-4 text-sky-600" />}
-          <span>{isPreviewSpeaking ? '미리듣기 정지' : '브라우저 즉시 미리듣기'}</span>
+          {isPreviewSpeaking ? (
+            <VolumeX className="w-4 h-4 text-rose-600" />
+          ) : (
+            <Volume2 className="w-4 h-4 text-sky-600" />
+          )}
+          <span>{isPreviewSpeaking ? '미리듣기 정지' : '브라우저 무료 미리듣기'}</span>
         </button>
       </div>
 
@@ -370,12 +603,17 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         </div>
       )}
 
-      {/* 5. Audio Preview Player + Download + Connect */}
+      {/* 6. Audio Preview Player + Download + Connect */}
       {generatedAudioUrl && (
         <div className="p-4 rounded-2xl bg-white border-2 border-emerald-200 space-y-3 shadow-xs">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs font-black text-emerald-900">
-              🎧 생성/연결된 음원 미리듣기
+            <span className="text-xs font-black text-emerald-900 flex items-center gap-2">
+              <span>🎧 생성/연결된 음원 미리듣기</span>
+              {generatedModelLabel && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800">
+                  엔진: {generatedModelLabel}
+                </span>
+              )}
             </span>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600">
               {activeTarget?.key}
@@ -413,7 +651,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
         </div>
       )}
 
-      {/* 6. Direct External MP3/WAV URL Attachment (for Firebase Storage / CDN hosting) */}
+      {/* 7. Direct External MP3/WAV URL Attachment */}
       <div className="pt-2 border-t border-sky-200/70 space-y-1.5">
         <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
           <Link2 className="w-3.5 h-3.5 text-slate-500" />
