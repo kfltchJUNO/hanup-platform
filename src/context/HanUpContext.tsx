@@ -130,13 +130,14 @@ interface HanUpContextType {
   ) => { success: boolean; message: string };
   rechargeHomeworkCredits: (creditsToAdd: number) => void;
 
-  // Paywall & Lemon Squeezy Checkout & Cross Benefits
+  // Paywall & Gumroad Global Checkout & Cross Benefits
   isPaywallModalOpen: boolean;
   openPaywallModal: () => void;
   closePaywallModal: () => void;
   unlockFullPack: () => void;
   unlockProPass: () => void;
   unlockSingleSeries: (seriesId: string) => void;
+  unlockGumroadPlan: (seriesIds: string[], validDays: number) => void;
   appliedCoupon: string | null;
   couponDiscountPercent: number;
   applyCoupon: (code: string) => { valid: boolean; discountPercent: number; message: string };
@@ -530,6 +531,21 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
 
   // Default Initial Enrollments: Empty for guests/non-admin users (Chapter 1 partial preview only until enrolled)
   const [enrollments, setEnrollments] = useState<Record<string, SeriesEnrollment>>({});
+
+  // Hydrate verified Gumroad enrollments from localStorage on client mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('hanup_gumroad_enrollments_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') {
+          setEnrollments(parsed);
+        }
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+  }, []);
 
   // Notification Settings State (Push, Email, Marketing/Surprise Coupon Consent)
   const [notificationSettings, setNotificationSettings] = useState<UserNotificationSettings>({
@@ -1110,6 +1126,37 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
     setIsPaywallModalOpen(false);
   };
 
+  const unlockGumroadPlan = (seriesIds: string[], validDays: number) => {
+    const nowIso = new Date().toISOString();
+    const expiresIso = new Date(Date.now() + Math.max(7, validDays) * 86400000).toISOString();
+
+    setCurrentUser((prev) => ({
+      ...prev,
+      subscriptionTier: 'hanup_pro_pass',
+      unlockedSeriesIds: Array.from(new Set([...(prev.unlockedSeriesIds || []), ...seriesIds])),
+    }));
+
+    setEnrollments((prev) => {
+      const next: Record<string, SeriesEnrollment> = { ...prev };
+      seriesIds.forEach((sid) => {
+        next[sid] = {
+          seriesId: sid,
+          enrolledAt: prev[sid]?.enrolledAt || nowIso,
+          expiresAt: expiresIso,
+          completedChapterIds: prev[sid]?.completedChapterIds || [],
+        };
+      });
+      try {
+        localStorage.setItem('hanup_gumroad_enrollments_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+
+    setIsPaywallModalOpen(false);
+  };
+
   // AI & OCR Rate Limiting (Daily Quota)
   const getTodayString = () => new Date().toISOString().split('T')[0];
 
@@ -1247,6 +1294,7 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
         unlockFullPack,
         unlockProPass,
         unlockSingleSeries,
+        unlockGumroadPlan,
         appliedCoupon,
         couponDiscountPercent,
         applyCoupon,
