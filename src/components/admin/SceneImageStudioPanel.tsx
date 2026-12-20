@@ -45,6 +45,7 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
   const [selectedCastIds, setSelectedCastIds] = useState<string[]>(() =>
     getDefaultCastForChapter(chapterId)
   );
+  const [promptFormat, setPromptFormat] = useState<'flow' | 'gemini'>('flow');
   const [customSceneFocus, setCustomSceneFocus] = useState<string>('');
   const [promptText, setPromptText] = useState<string>('');
   const [captionKo, setCaptionKo] = useState<string>('');
@@ -83,6 +84,7 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
               chapterTitle,
               koContent,
               castIds: castToUse,
+              promptFormat,
             })
         );
       } else {
@@ -93,6 +95,7 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
             chapterTitle,
             koContent,
             castIds: defaultCast,
+            promptFormat,
           })
         );
       }
@@ -104,13 +107,18 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapterId]);
 
-  const rebuildPrompt = (nextCastIds: string[], nextFocus: string = customSceneFocus) => {
+  const rebuildPrompt = (
+    nextCastIds: string[],
+    nextFocus: string = customSceneFocus,
+    nextFormat: 'flow' | 'gemini' = promptFormat
+  ) => {
     const built = buildChapterScenePrompt({
       chapterId,
       chapterTitle,
       koContent,
       castIds: nextCastIds,
       customSceneFocus: nextFocus,
+      promptFormat: nextFormat,
     });
     setPromptText(built);
   };
@@ -327,7 +335,7 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
                 }`}
                 title={`${member.ethnicityRole} · 성우: ${member.matchedVoiceKo}`}
               >
-                <span>{member.nameKo}</span>
+                <span>@{member.flowAssetName}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.5 rounded ${
                     isPicked ? 'bg-amber-400 text-slate-950 font-black' : 'bg-slate-100 text-slate-500'
@@ -405,17 +413,45 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
       {/* 2. Situation Image Prompt Box */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <label className="text-xs font-black text-slate-800">
-            2. 이 단원 실사 이미지 생성 프롬프트 (Google Flow / Gemini 복붙용)
-          </label>
+          <div className="flex items-center gap-2 flex-wrap">
+            <label className="text-xs font-black text-slate-800">
+              2. 이 단원 실사 이미지 프롬프트
+            </label>
+            <div className="inline-flex items-center bg-white border border-amber-200 p-0.5 rounded-lg text-[10px] font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setPromptFormat('flow');
+                  rebuildPrompt(selectedCastIds, customSceneFocus, 'flow');
+                }}
+                className={`px-2 py-0.5 rounded-md cursor-pointer transition-all ${
+                  promptFormat === 'flow' ? 'bg-slate-900 text-white font-black' : 'text-slate-600'
+                }`}
+              >
+                🎬 Flow (@에셋명)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPromptFormat('gemini');
+                  rebuildPrompt(selectedCastIds, customSceneFocus, 'gemini');
+                }}
+                className={`px-2 py-0.5 rounded-md cursor-pointer transition-all ${
+                  promptFormat === 'gemini' ? 'bg-indigo-600 text-white font-black' : 'text-slate-600'
+                }`}
+              >
+                ✨ Gemini 일반
+              </button>
+            </div>
+          </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => rebuildPrompt(selectedCastIds, customSceneFocus)}
+              onClick={() => rebuildPrompt(selectedCastIds, customSceneFocus, promptFormat)}
               className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             >
               <Sparkles className="w-3 h-3" />
-              <span>프롬프트 다시 조합</span>
+              <span>다시 조합</span>
             </button>
             <button
               type="button"
@@ -436,6 +472,25 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Exact Google Flow Assets to attach */}
+        {promptFormat === 'flow' && (
+          <div className="px-3 py-1.5 rounded-xl bg-amber-100/70 border border-amber-200 text-[11px] font-bold text-amber-950 flex items-center gap-1.5 flex-wrap">
+            <span>📌 Google Flow에 첨부할 에셋:</span>
+            {selectedCastIds.map((id) => {
+              const m = HANUP_CAST_MEMBERS.find((c) => c.id === id);
+              if (!m) return null;
+              return (
+                <span
+                  key={id}
+                  className="px-2 py-0.5 rounded-md bg-white border border-amber-300 text-slate-900 font-black text-[10px]"
+                >
+                  @{m.flowAssetName}
+                </span>
+              );
+            })}
+          </div>
+        )}
 
         {/* Optional quick scene focus override */}
         <input
