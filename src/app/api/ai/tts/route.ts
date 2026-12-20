@@ -5,13 +5,17 @@ import { NextRequest, NextResponse } from 'next/server';
  * Admin Listening Audio Generator for TOPIK Listening Items & Chapters.
  *
  * Engine Priority:
- * 1. ElevenLabs Studio TTS (if ELEVENLABS_API_KEY is set) -> MP3 data URL
- * 2. Google Gemini 2.5 Flash Preview TTS (uses existing GEMINI_API_KEY)
- *    - Supports Female ('Kore'), Male ('Puck'), and 2-Speaker Dialogue ('여자' + '남자')!
- *    - Wraps 24kHz 16-bit mono PCM into a standard downloadable .WAV data URL
+ * 1. ElevenLabs Studio TTS (uses ELEVENLABS_API_KEY + MALE/FEMALE voice IDs)
+ *    - Supports Single Female, Single Male, AND 2-Speaker Dialogue ('여자:' / '남자:' turn-by-turn MP3 stitch!)
+ * 2. Google Gemini 2.5 Flash Preview TTS (automatic fallback via GEMINI_API_KEY)
  */
 
-function pcmToWavBase64(pcmBase64: string, sampleRate = 24000, numChannels = 1, bitsPerSample = 16): string {
+function pcmToWavBase64(
+  pcmBase64: string,
+  sampleRate = 24000,
+  numChannels = 1,
+  bitsPerSample = 16
+): string {
   const pcmBuffer = Buffer.from(pcmBase64, 'base64');
   const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
   const blockAlign = (numChannels * bitsPerSample) / 8;
@@ -22,8 +26,8 @@ function pcmToWavBase64(pcmBase64: string, sampleRate = 24000, numChannels = 1, 
   header.writeUInt32LE(36 + dataSize, 4);
   header.write('WAVE', 8);
   header.write('fmt ', 12);
-  header.writeUInt32LE(16, 16); // Subchunk1Size (PCM)
-  header.writeUInt16LE(1, 20);  // AudioFormat (1 = PCM)
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
   header.writeUInt16LE(numChannels, 22);
   header.writeUInt32LE(sampleRate, 24);
   header.writeUInt32LE(byteRate, 28);
@@ -33,6 +37,56 @@ function pcmToWavBase64(pcmBase64: string, sampleRate = 24000, numChannels = 1, 
   header.writeUInt32LE(dataSize, 40);
 
   return Buffer.concat([header, pcmBuffer]).toString('base64');
+}
+
+async function synthesizeElevenLabsSegment(
+  apiKey: string,
+  voiceId: string,
+  modelId: string,
+  text: string
+): Promise<Buffer | null> {
+  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+    method: 'POST',
+    headers: {
+      'xi-api-key': apiKey,
+      'Content-Type': 'application/json',
+      Accept: 'audio/mpeg',
+    },
+    body: JSON.stringify({
+      text,
+      model_id: modelId,
+      voice_settings: {
+        stability: 0.55,
+        similarity_boost: 0.78,
+      },
+    }),
+  });
+  if (!res.ok) return null;
+  const arrBuf = await res.arrayBuffer();
+  return Buffer.from(arrBuf);
+}
+
+function parseDialogueTurns(script: string): { speaker: 'female' | 'male'; text: string }[] {
+  const lines = script
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const turns: { speaker: 'female' | 'male'; text: string }[] = [];
+
+  for (const line of lines) {
+    const fMatch = line.match(/^(?:여자|여|여성|가)\s*[:：]\s*(.+)$/);
+    const mMatch = line.match(/^(?:남자|남|남성|나)\s*[:：]\s*(.+)$/);
+    if (fMatch && fMatch[1].trim()) {
+      turns.push({ speaker: 'female', text: fMatch[1].trim() });
+    } else if (mMatch && mMatch[1].trim()) {
+      turns.push({ speaker: 'male', text: mMatch[1].trim() });
+    } else if (turns.length > 0) {
+      turns[turns.length - 1].text += ' ' + line;
+    } else {
+      turns.push({ speaker: 'female', text: line });
+    }
+  }
+  return turns;
 }
 
 export async function POST(req: NextRequest) {
@@ -54,48 +108,67 @@ export async function POST(req: NextRequest) {
       .slice(0, 2500);
 
     // ---------------------------------------------------------
-    // 1순위: ElevenLabs Studio TTS (when ELEVENLABS_API_KEY is configured)
+    // 1순위: ElevenLabs Studio TTS (1인 낭독 & 남·여 2인 실전 대화 모두 지원!)
     // ---------------------------------------------------------
     const elevenApiKey = process.env.ELEVENLABS_API_KEY?.trim();
-    if (elevenApiKey && voiceMode !== 'dialogue') {
-      const voiceId =
-        voiceMode === 'male'
-          ? process.env.ELEVENLABS_VOICE_ID_MALE || process.env.ELEVENLABS_VOICE_ID || 'pNInz6obpgDQGcFmaJgB'
-          : process.env.ELEVENLABS_VOICE_ID_FEMALE || process.env.ELEVENLABS_VOICE_ID || '21m00Tcm4TlvDq8ikWAM';
+    if (elevenApiKey) {
+      const femaleVoice =
+        process.env.ELEVENLABS_VOICE_ID_FEMALE ||
+        process.env.ELEVENLABS_VOICE_ID ||
+        'uyVNoMrnUku1dZyVEXwD';
+      const maleVoice =
+        process.env.ELEVENLABS_VOICE_ID_MALE ||
+        process.env.ELEVENLABS_VOICE_ID ||
+        'srhGhMYcxqeTNVuSRvWg';
       const modelId = process.env.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2';
 
-      const elevenRes = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
-        method: 'POST',
-        headers: {
-          'xi-api-key': elevenApiKey,
-          'Content-Type': 'application/json',
-          Accept: 'audio/mpeg',
-        },
-        body: JSON.stringify({
-          text: cleanedScript,
-          model_id: modelId,
-          voice_settings: {
-            stability: 0.55,
-            similarity_boost: 0.78,
-          },
-        }),
-      });
+      if (voiceMode === 'dialogue') {
+        const turns = parseDialogueTurns(cleanedScript);
+        const buffers: Buffer[] = [];
+        let allOk = turns.length > 0;
 
-      if (elevenRes.ok) {
-        const arrBuf = await elevenRes.arrayBuffer();
-        const mp3Base64 = Buffer.from(arrBuf).toString('base64');
-        return NextResponse.json({
-          success: true,
-          engine: 'elevenlabs',
-          mimeType: 'audio/mpeg',
-          extension: 'mp3',
-          audioDataUrl: `data:audio/mpeg;base64,${mp3Base64}`,
-        });
+        for (const turn of turns.slice(0, 12)) {
+          const vid = turn.speaker === 'male' ? maleVoice : femaleVoice;
+          const seg = await synthesizeElevenLabsSegment(elevenApiKey, vid, modelId, turn.text);
+          if (!seg) {
+            allOk = false;
+            break;
+          }
+          buffers.push(seg);
+        }
+
+        if (allOk && buffers.length > 0) {
+          const stitchedBase64 = Buffer.concat(buffers).toString('base64');
+          return NextResponse.json({
+            success: true,
+            engine: 'elevenlabs',
+            mimeType: 'audio/mpeg',
+            extension: 'mp3',
+            audioDataUrl: `data:audio/mpeg;base64,${stitchedBase64}`,
+          });
+        }
+      } else {
+        const voiceId = voiceMode === 'male' ? maleVoice : femaleVoice;
+        const singleBuf = await synthesizeElevenLabsSegment(
+          elevenApiKey,
+          voiceId,
+          modelId,
+          cleanedScript
+        );
+        if (singleBuf) {
+          return NextResponse.json({
+            success: true,
+            engine: 'elevenlabs',
+            mimeType: 'audio/mpeg',
+            extension: 'mp3',
+            audioDataUrl: `data:audio/mpeg;base64,${singleBuf.toString('base64')}`,
+          });
+        }
       }
     }
 
     // ---------------------------------------------------------
-    // 2순위: Google Gemini 2.5 Flash Preview TTS (built-in Korean Single & 2-Speaker Dialogue!)
+    // 2순위: Google Gemini 2.5 Flash Preview TTS (자동 폴백)
     // ---------------------------------------------------------
     const geminiKey =
       process.env.GEMINI_API_KEY?.trim() ||
@@ -107,7 +180,7 @@ export async function POST(req: NextRequest) {
         {
           success: false,
           error:
-            '서버에 GEMINI_API_KEY 또는 ELEVENLABS_API_KEY가 설정되어 있지 않습니다. 브라우저 미리듣기 또는 외부 MP3 URL 연결을 이용해 주세요.',
+            '서버에 ELEVENLABS_API_KEY 또는 GEMINI_API_KEY가 설정되어 있지 않습니다. 환경 변수를 확인해 주세요.',
         },
         { status: 503 }
       );
@@ -189,7 +262,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Extract sample rate if specified (default 24000)
     const rateMatch = rawMime.match(/rate=(\d+)/);
     const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
     const wavBase64 = pcmToWavBase64(inlineAudio.data, sampleRate, 1, 16);
