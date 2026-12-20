@@ -143,37 +143,71 @@ export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
       FULL_BODY_STUDIO_SUFFIX,
   },
   {
-    id: 'staff',
-    nameKo: '한국인 직원/의사/사서',
-    nameEn: 'Korean Staff',
-    badge: '🇰🇷 한국인 조연',
-    ethnicityRole: '30~40대 · 친절한 현지 직원/전문가',
-    matchedVoiceKo: '👨 민수 / 👩 하린',
-    signatureOutfitKo: '깔끔한 화이트 셔츠 + 네이비 앞치마/가운/블레이저 + 단정한 정장 바지',
+    id: 'staff_male',
+    nameKo: '한국인 남성 직원/의사',
+    nameEn: 'Korean Male Staff',
+    badge: '🇰🇷 한국인 남성 조연',
+    ethnicityRole: '38세 · 친절한 현지 직원/약사/사서',
+    matchedVoiceKo: '👨 민수 (30대 후반 서울)',
+    signatureOutfitKo: '깔끔한 화이트 셔츠 + 차콜/네이비 블레이저 + 슬랙스 + 블랙 로퍼',
     shortPromptDesc:
-      'a polite smiling 35-year-old Korean staff member in neat professional attire',
+      'a polite trustworthy 38-year-old Korean male staff member with neat short hair and warm smile in a crisp white shirt and navy blazer',
     referencePortraitPrompt:
-      'Medium close-up portrait of a polite warm 35-year-old Korean shop manager / specialist with neat dark hair and welcoming smile, wearing clean smart-casual attire inside a bright modern Seoul shop, ' +
+      'Medium close-up portrait of a polite trustworthy 38-year-old Korean man working as a shop manager, pharmacist, or librarian in Seoul, with neat short black hair, warm reassuring eyes, and a friendly professional smile, wearing a crisp white button-down shirt under a dark navy tailored blazer, inside a bright modern Korean reception interior, ' +
       HANUP_MASTER_STYLE_SUFFIX,
     fullBodyOutfitPrompt:
-      'Full-body standing portrait of a polite warm-hearted 35-year-old Korean store manager and specialist with neat dark hair and welcoming smile, wearing clean smart professional attire: a crisp white button-down shirt, neat dark navy tailored blazer (or clean vest), dark navy dress slacks, and polished black dress shoes, ' +
+      'Full-body standing portrait of a polite trustworthy 38-year-old Korean male staff member (shop manager / librarian / specialist) with neat short black hair and warm welcoming smile, wearing clean smart professional Korean attire: a crisp white button-down shirt, neat dark navy tailored blazer, straight-fit charcoal dress slacks, leather belt, and polished black leather loafers, ' +
+      FULL_BODY_STUDIO_SUFFIX,
+  },
+  {
+    id: 'staff_female',
+    nameKo: '한국인 여성 직원/사서',
+    nameEn: 'Korean Female Staff',
+    badge: '🇰🇷 한국인 여성 조연',
+    ethnicityRole: '32세 · 친절한 점원/사서/약사',
+    matchedVoiceKo: '👩 하린 (차분한 30대)',
+    signatureOutfitKo: '아이보리 블라우스 + 베이지/네이비 조끼 또는 재킷 + 블랙 슬랙스 + 로우힐 로퍼',
+    shortPromptDesc:
+      'a warm polite 32-year-old Korean female staff member with a neat low ponytail and welcoming smile in an ivory blouse and soft navy blazer',
+    referencePortraitPrompt:
+      'Medium close-up portrait of a warm polite 32-year-old Korean woman working as a boutique manager, librarian, or clinic specialist in Seoul, with neat dark brown hair tied in a tidy low ponytail, kind smiling eyes, and natural clean makeup, wearing an ivory collared blouse under a tailored soft navy blazer, inside a bright modern Seoul shop interior, ' +
+      HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of a warm polite 32-year-old Korean female staff member (boutique staff / librarian / specialist) with neat dark brown hair in a low ponytail and welcoming smile, wearing clean smart-professional Seoul attire: an ivory collared blouse tucked into tailored black ankle-length slacks, a soft navy single-breasted blazer, and neat black low-heel leather loafers, ' +
       FULL_BODY_STUDIO_SUFFIX,
   },
   {
     id: 'grandma',
     nameKo: '순분 할머니',
     nameEn: 'Grandmother Sunbun',
-    badge: '🇰🇷 한국인 어르신',
+    badge: '🇰🇷 한국인 할머니',
     ethnicityRole: '70대 · 푸근한 한국 할머니',
     matchedVoiceKo: '👵 순분 (푸근한 할머니)',
-    signatureOutfitKo: '은은한 파스텔 한복(연분홍 저고리·연하늘 치마) 또는 따뜻한 라벤더 니트 가디건',
+    signatureOutfitKo: '은은한 파스텔 한복(연분홍 저고리·연하늘 치마) 또는 라벤더 가디건',
     shortPromptDesc:
       'Grandmother Sunbun (kind warm-hearted 70-year-old Korean grandmother with silver-streaked tied hair and gentle smiling eyes, wearing soft pastel Korean hanbok)',
     referencePortraitPrompt:
-      'Medium close-up portrait of a warm-hearted 70-year-old Korean grandmother with gentle smiling eyes and neatly pinned hair, wearing a soft pastel traditional Korean hanbok in a sunlit wooden hanok living room, ' +
+      'Medium close-up portrait of a warm-hearted 70-year-old Korean grandmother named Sunbun with neatly tied silver-streaked hair, gentle laugh lines around kind smiling eyes, and a warm comforting smile, wearing a soft pastel pink traditional Korean hanbok jeogori collar (or cozy lavender knit cardigan), in a sunlit traditional-modern Korean living room, ' +
       HANUP_MASTER_STYLE_SUFFIX,
     fullBodyOutfitPrompt:
       'Full-body standing portrait of Grandmother Sunbun, a kind warm-hearted 70-year-old Korean grandmother with neatly tied silver-streaked hair and gentle loving smile, wearing a graceful pastel traditional Korean hanbok (soft blush-pink jeogori jacket with delicate ribbon tie and flowing pale sky-blue chima skirt) with white traditional Korean shoes (kkotsin), ' +
+      FULL_BODY_STUDIO_SUFFIX,
+  },
+  {
+    id: 'grandpa',
+    nameKo: '두산 할아버지',
+    nameEn: 'Grandfather Dusan',
+    badge: '🇰🇷 한국인 할아버지',
+    ethnicityRole: '72세 · 구수하고 인자한 한국 할아버지',
+    matchedVoiceKo: '👴 두산 (구수한 할아버지)',
+    signatureOutfitKo: '따뜻한 베이지 니트 가디건 + 체크 셔츠 + 네이비 면바지 + 편안한 브라운 로퍼 (명절엔 생활한복)',
+    shortPromptDesc:
+      'Grandfather Dusan (kind gentle 72-year-old Korean grandfather with neat silver hair, warm crinkled smiling eyes, soft beige knit cardigan over plaid collared shirt)',
+    referencePortraitPrompt:
+      'Medium close-up portrait of a kind warm-hearted 72-year-old Korean grandfather named Dusan with neat short silver-gray hair, warm crinkled smiling eyes, gentle friendly laugh lines, wearing a cozy oatmeal-beige knit cardigan over a soft light-blue collared shirt, standing in a sunlit Korean neighborhood park / hanok courtyard, ' +
+      HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of Grandfather Dusan, a kind gentle 72-year-old Korean grandfather with neat short silver-gray hair and warm grandfatherly smile, wearing neat comfortable Korean elder everyday attire: a warm oatmeal-beige knit cardigan layered over a light-blue collared button-down shirt, relaxed dark navy cotton trousers, comfortable dark brown leather walking loafers, and a classic leather-strap wristwatch, ' +
       FULL_BODY_STUDIO_SUFFIX,
   },
 ];
@@ -192,7 +226,7 @@ export const CHAPTER_SCENE_PRESETS: Record<string, ChapterScenePreset> = {
     defaultCaptionKo: '민수와 수진이 강남역 앞 카페에서 주말 약속 시간을 정하고 있어요.',
   },
   ch_prep_02: {
-    defaultCastIds: ['lin', 'staff'],
+    defaultCastIds: ['lin', 'staff_female'],
     sceneActionEn:
       'inside a bright modern clothing boutique in Seoul, holding a neat folded sweater and paper shopping bag at the counter while politely discussing a size exchange with a friendly smile',
     defaultCaptionKo: '린이 서울 옷가게에서 친절한 직원과 옷 사이즈 교환을 이야기하고 있어요.',
@@ -228,7 +262,7 @@ export const CHAPTER_SCENE_PRESETS: Record<string, ChapterScenePreset> = {
     defaultCaptionKo: '마이클과 린이 수진의 새집 집들이에 세제와 휴지 선물을 들고 찾아왔어요.',
   },
   ch_prep_08: {
-    defaultCastIds: ['maria', 'staff'],
+    defaultCastIds: ['maria', 'staff_male'],
     sceneActionEn:
       'inside a clean bright modern Korean pharmacy / clinic reception in Seoul, a friendly Korean pharmacist in a white coat explaining medicine packets and prescription instructions gently to Maria',
     defaultCaptionKo: '마리아가 약국에서 친절한 약사 선생님께 처방약 복용법을 설명 듣고 있어요.',
@@ -240,7 +274,7 @@ export const CHAPTER_SCENE_PRESETS: Record<string, ChapterScenePreset> = {
     defaultCaptionKo: '린, 아마라, 마이클이 대학 강의실에서 수업 공지를 확인하고 발표를 준비하고 있어요.',
   },
   ch_prep_10: {
-    defaultCastIds: ['yuki', 'staff'],
+    defaultCastIds: ['yuki', 'staff_female'],
     sceneActionEn:
       'at the bright wooden information desk of a modern Seoul public library filled with bookshelves, Yuki smiling politely while receiving a library membership card and Korean books from a friendly librarian',
     defaultCaptionKo: '유키가 공공 도서관에서 회원증을 발급받고 책을 빌리고 있어요.',
