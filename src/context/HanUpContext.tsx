@@ -717,24 +717,45 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
   const [submissions, setSubmissions] = useState<WritingSubmission[]>(MOCK_SUBMISSIONS);
   const [phonologyLogs, setPhonologyLogs] = useState<PhonologyErrorLog[]>(MOCK_PHONOLOGY_LOGS);
 
-  // Hydrate custom authored textbook chapters from localStorage on client mount
+  // Hydrate ONLY admin-edited textbook overrides (lightweight v3 + legacy v2 fallback) and sync across tabs
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('hanup_authoring_blocks_v2');
-      if (saved) {
-        const parsed: AuthoringBlock[] = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+    const hydrateAuthoringOverrides = () => {
+      try {
+        const rawV3 = localStorage.getItem('hanup_authoring_overrides_v3');
+        const rawV2 = !rawV3 ? localStorage.getItem('hanup_authoring_blocks_v2') : null;
+        const raw = rawV3 || rawV2;
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        const overrideList: AuthoringBlock[] = Array.isArray(parsed)
+          ? parsed
+          : parsed && typeof parsed === 'object'
+            ? Object.values(parsed)
+            : [];
+        if (overrideList.length > 0) {
           setAuthoringBlocks((prev) => {
-            const map = new Map<string, AuthoringBlock>();
-            prev.forEach((b) => map.set(b.blockId, b));
-            parsed.forEach((b) => map.set(b.blockId, b));
-            return Array.from(map.values());
+            const byChapter = new Map<string, AuthoringBlock>();
+            prev.forEach((b) => byChapter.set(b.chapterId || b.blockId, b));
+            overrideList.forEach((b) => {
+              if (b && (b.chapterId || b.blockId)) {
+                byChapter.set(b.chapterId || b.blockId, b);
+              }
+            });
+            return Array.from(byChapter.values());
           });
         }
+      } catch {
+        // ignore storage parse error
       }
-    } catch {
-      // ignore storage parse error
-    }
+    };
+
+    hydrateAuthoringOverrides();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'hanup_authoring_overrides_v3') {
+        hydrateAuthoringOverrides();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   // Background Onboarding Modal State
@@ -921,11 +942,11 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
   const currentOrg =
     organizations.find((org) => org.orgId === currentUser.orgId) || organizations[0];
 
-  // Save/Update authoring block (Lv.4 Textbook Editor & Studio) and persist to localStorage
+  // Save/Update authoring block (Lv.4 Textbook Editor & Studio) — store ONLY edited overrides in lightweight localStorage!
   const saveAuthoringBlock = (block: AuthoringBlock) => {
     setAuthoringBlocks((prev) => {
       const existsIndex = prev.findIndex(
-        (b) => b.blockId === block.blockId || (block.chapterId && b.chapterId === block.chapterId)
+        (b) => (block.chapterId && b.chapterId === block.chapterId) || b.blockId === block.blockId
       );
       let nextList: AuthoringBlock[];
       if (existsIndex >= 0) {
@@ -934,13 +955,20 @@ export function HanUpProvider({ children }: { children: React.ReactNode }) {
       } else {
         nextList = [block, ...prev];
       }
-      try {
-        localStorage.setItem('hanup_authoring_blocks_v2', JSON.stringify(nextList));
-      } catch {
-        // ignore storage quota errors
-      }
       return nextList;
     });
+
+    try {
+      const raw = localStorage.getItem('hanup_authoring_overrides_v3');
+      const map: Record<string, AuthoringBlock> = raw ? JSON.parse(raw) : {};
+      const key = block.chapterId || block.blockId;
+      map[key] = block;
+      // Remove bloated legacy v2 key if present so quota is always clean
+      localStorage.removeItem('hanup_authoring_blocks_v2');
+      localStorage.setItem('hanup_authoring_overrides_v3', JSON.stringify(map));
+    } catch {
+      // ignore storage quota errors
+    }
   };
 
   // Add submission (Student Draft)

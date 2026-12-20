@@ -30,6 +30,7 @@ import {
 } from '../../../mock/syllabusData';
 import { TRACK_B_CURRICULUM } from '../../../mock/trackBCurriculumData';
 import { ListeningAudioStudioPanel } from '../../../components/admin/ListeningAudioStudioPanel';
+import { replaceDialogueUnitInPassage } from '../../../lib/dialogueParser';
 
 type TemplateType =
   | 'dialogue_conversation'
@@ -1189,6 +1190,51 @@ ${audSummary}
             chapterId={currentChapterMeta.chapterId}
             chapterTitle={title || currentChapterMeta.titleKo}
             chapterPassage={koContent}
+            onSyncDialogueToPassage={(unitKey, cleanLines) => {
+              const m = unitKey.match(/_dlg_(\d+)$/);
+              if (!m) return;
+              const unitNum = parseInt(m[1], 10);
+              const updatedPassage = replaceDialogueUnitInPassage(koContent, unitNum, cleanLines);
+              setKoContent(updatedPassage);
+              const existing = authoringBlocks.find(
+                (b) => b.chapterId === currentChapterMeta.chapterId
+              );
+              const blanks = dictationBlanksInput
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+              saveAuthoringBlock({
+                blockId: existing?.blockId || `blk_${currentChapterMeta.chapterId}`,
+                seriesId: selectedSeriesId,
+                chapterId: currentChapterMeta.chapterId,
+                chapterTitle: currentChapterMeta.titleKo,
+                orderIndex: currentChapterMeta.chapterNumber,
+                blockType:
+                  templateType === 'academic_essay_writing' ? 'writing_prompt' : 'reading_passage',
+                title: title || currentChapterMeta.titleKo,
+                koContent: updatedPassage,
+                zhExplanation: multilingualExplanations.zh || zhExplanation,
+                multilingualExplanations: {
+                  ...multilingualExplanations,
+                  zh: multilingualExplanations.zh || zhExplanation,
+                },
+                vocabAnnotations: vocabList,
+                audioConfig: {
+                  voiceId: 'eleven_v4',
+                  mp3Url: existing?.audioConfig?.mp3Url || '',
+                  dictationBlanks: blanks,
+                  durationSec: 35,
+                },
+                writingRubric: {
+                  targetChars: [targetMinChars, targetMaxChars],
+                  requiredKeywords: vocabList.map((v) => v.word),
+                  rhetoricStructureGuide: structureGuide,
+                  modelAnswer,
+                },
+                qrBridgeUrl: `https://hanup.ai/study/${selectedSeriesId}/${currentChapterMeta.chapterId}`,
+                updatedAt: new Date().toISOString(),
+              });
+            }}
             chapterItems={itemBank.filter((it) => {
               const cid = currentChapterMeta.chapterId;
               if (cid.startsWith('ch_prep_')) {

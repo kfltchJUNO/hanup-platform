@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
   Headphones,
@@ -42,7 +42,12 @@ import {
 import { injectZeroWidthWatermark } from '../lib/security';
 import { PrepChapterRichContent } from '../mock/topikPrepRichContent';
 import { PrepMiniWritingTask } from '../mock/topikPrepData';
-import { getStoredAudioTrack, StoredAudioTrack } from '../lib/audioStore';
+import {
+  getStoredAudioTrack,
+  loadAllStoredAudioTracksAsync,
+  subscribeToAudioUpdates,
+  StoredAudioTrack,
+} from '../lib/audioStore';
 import { extractDialogueUnitsFromPassage } from '../lib/dialogueParser';
 
 export type PaperTheme = 'cream' | 'white' | 'sepia';
@@ -113,11 +118,12 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
     currentBlock.vocabAnnotations[0] || null
   );
 
-  // Audio playback state
+  // Audio playback state (Studio HTML5 Audio element + browser TTS fallback)
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [playbackSpeed, setPlaybackSpeed] = useState<0.8 | 1.0 | 1.2>(1.0);
   const [storedAudioMap, setStoredAudioMap] = useState<Record<string, StoredAudioTrack | null>>({});
+  const studioAudioElRef = useRef<HTMLAudioElement | null>(null);
 
   // Spread 2: Foundation Practice Drill states
   const [drillPicks, setDrillPicks] = useState<Record<string, number>>({});
@@ -153,31 +159,44 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
     ? extractDialogueUnitsFromPassage(currentBlock.chapterId, currentBlock.koContent)
     : [];
 
-  // Load any Admin-generated custom listening audio tracks (per-situation dialogues + expanded dialogue + items)
+  // Load any Admin-generated custom listening audio tracks from IndexedDB & subscribe to live cross-tab sync
   useEffect(() => {
-    const refreshAudio = () => {
+    let active = true;
+    const refreshAudio = async () => {
+      const allTracks = await loadAllStoredAudioTracksAsync();
+      if (!active) return;
       const map: Record<string, StoredAudioTrack | null> = {};
       if (currentBlock.chapterId) {
-        map[currentBlock.chapterId] = getStoredAudioTrack(currentBlock.chapterId);
-        map[`${currentBlock.chapterId}_dialogue`] = getStoredAudioTrack(
-          `${currentBlock.chapterId}_dialogue`
-        );
+        map[currentBlock.chapterId] = allTracks[currentBlock.chapterId] || getStoredAudioTrack(currentBlock.chapterId);
+        map[`${currentBlock.chapterId}_dialogue`] =
+          allTracks[`${currentBlock.chapterId}_dialogue`] ||
+          getStoredAudioTrack(`${currentBlock.chapterId}_dialogue`);
         const units = extractDialogueUnitsFromPassage(
           currentBlock.chapterId,
           currentBlock.koContent
         );
         units.forEach((u) => {
-          map[u.unitKey] = getStoredAudioTrack(u.unitKey);
+          map[u.unitKey] = allTracks[u.unitKey] || getStoredAudioTrack(u.unitKey);
         });
       }
       chapterItems.forEach((it) => {
-        map[it.itemId] = getStoredAudioTrack(it.itemId);
+        map[it.itemId] = allTracks[it.itemId] || getStoredAudioTrack(it.itemId);
       });
       setStoredAudioMap(map);
     };
-    refreshAudio();
-    window.addEventListener('hanup-audio-updated', refreshAudio);
-    return () => window.removeEventListener('hanup-audio-updated', refreshAudio);
+
+    void refreshAudio();
+    const unsubscribe = subscribeToAudioUpdates(() => {
+      void refreshAudio();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+      if (studioAudioElRef.current) {
+        studioAudioElRef.current.pause();
+        studioAudioElRef.current = null;
+      }
+    };
   }, [currentBlock.chapterId, currentBlock.koContent, chapterItems]);
 
   // Page flip handler (turns internal book pages first, then chapters)
@@ -239,7 +258,49 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
     window.speechSynthesis.speak(utterance);
   };
 
+  // Priority: play admin-generated ElevenLabs studio MP3 first; fallback to browser TTS only if none exists
   const handleToggleSpeech = () => {
+    if (isPlayingAudio) {
+      if (studioAudioElRef.current) {
+        studioAudioElRef.current.pause();
+        studioAudioElRef.current = null;
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      setSpeakingKey(null);
+      setIsPlayingAudio(false);
+      return;
+    }
+
+    const preferredStudioTrack =
+      passageDialogueUnits.map((u) => storedAudioMap[u.unitKey]).find((t) => Boolean(t?.audioUrl)) ||
+      (currentBlock.chapterId ? storedAudioMap[currentBlock.chapterId] : null) ||
+      (currentBlock.chapterId ? storedAudioMap[`${currentBlock.chapterId}_dialogue`] : null);
+
+    if (preferredStudioTrack?.audioUrl) {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      const audio = new Audio(preferredStudioTrack.audioUrl);
+      audio.playbackRate = playbackSpeed;
+      audio.onended = () => {
+        studioAudioElRef.current = null;
+        setSpeakingKey(null);
+        setIsPlayingAudio(false);
+      };
+      audio.onerror = () => {
+        studioAudioElRef.current = null;
+        setSpeakingKey(null);
+        setIsPlayingAudio(false);
+      };
+      studioAudioElRef.current = audio;
+      setSpeakingKey('studio_main');
+      setIsPlayingAudio(true);
+      void audio.play();
+      return;
+    }
+
     speakText(currentBlock.koContent, 'main_passage', playbackSpeed);
   };
 

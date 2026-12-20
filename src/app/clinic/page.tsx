@@ -31,7 +31,11 @@ import {
 import { useHanUp, isMasterEmail } from '../../context/HanUpContext';
 import { ItemBankQuestion } from '../../types/hanup';
 import { SupportedLanguage } from '../../lib/i18n';
-import { getStoredAudioTrack } from '../../lib/audioStore';
+import {
+  getStoredAudioTrack,
+  loadAllStoredAudioTracksAsync,
+  subscribeToAudioUpdates,
+} from '../../lib/audioStore';
 
 type BankMode = 'drill' | 'mock' | 'wrong';
 type LevelFilter = 'all' | 'topik1' | 'topik2_mid' | 'topik2_adv' | 'writing53';
@@ -190,6 +194,15 @@ export default function TopikItemBankPage() {
       // ignore storage errors
     }
   };
+
+  // Hydrate studio audio from IndexedDB & re-render on cross-tab audio updates
+  const [, setAudioRev] = useState(0);
+  useEffect(() => {
+    void loadAllStoredAudioTracksAsync().then(() => setAudioRev((v) => v + 1));
+    return subscribeToAudioUpdates(() => {
+      void loadAllStoredAudioTracksAsync().then(() => setAudioRev((v) => v + 1));
+    });
+  }, []);
 
   // Stop speech synthesis on unmount
   useEffect(() => {

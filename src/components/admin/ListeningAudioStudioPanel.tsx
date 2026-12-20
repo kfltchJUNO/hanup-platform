@@ -24,9 +24,9 @@ import {
 import { ItemBankQuestion } from '../../types/hanup';
 import { TOPIK_PREP_RICH_CONTENT } from '../../mock/topikPrepRichContent';
 import {
-  loadAllStoredAudioTracks,
-  saveStoredAudioTrack,
-  deleteStoredAudioTrack,
+  loadAllStoredAudioTracksAsync,
+  saveStoredAudioTrackAsync,
+  deleteStoredAudioTrackAsync,
   StoredAudioTrack,
 } from '../../lib/audioStore';
 import {
@@ -49,6 +49,10 @@ interface ListeningAudioStudioPanelProps {
   chapterTitle: string;
   chapterPassage: string;
   chapterItems: ItemBankQuestion[];
+  onSyncDialogueToPassage?: (
+    unitKey: string,
+    cleanLines: { speakerName: string; text: string }[]
+  ) => void;
 }
 
 interface AudioTargetOption {
@@ -147,6 +151,7 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
   chapterId,
   chapterPassage,
   chapterItems,
+  onSyncDialogueToPassage,
 }) => {
   const [storedTracks, setStoredTracks] = useState<Record<string, StoredAudioTrack>>({});
   const [selectedTargetKey, setSelectedTargetKey] = useState<string>('');
@@ -240,13 +245,21 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
   }, [chapterId, chapterPassage, chapterItems, defaultFemaleVoiceId, defaultMaleVoiceId]);
 
   useEffect(() => {
-    setStoredTracks(loadAllStoredAudioTracks());
+    let active = true;
+    loadAllStoredAudioTracksAsync().then((all) => {
+      if (active) setStoredTracks(all);
+    });
+    return () => {
+      active = false;
+    };
   }, [chapterId]);
 
   useEffect(() => {
     const first = targets[0];
-    if (first) setSelectedTargetKey(first.key);
-  }, [chapterId, targets]);
+    if (first && !targets.some((t) => t.key === selectedTargetKey)) {
+      setSelectedTargetKey(first.key);
+    }
+  }, [chapterId, targets, selectedTargetKey]);
 
   useEffect(() => {
     const target = targets.find((t) => t.key === selectedTargetKey) || targets[0];
@@ -513,7 +526,20 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
     }
   };
 
-  const handleSaveToTarget = (
+  const handleSyncEditedDialogueToBook = () => {
+    if (!activeTarget || activeTarget.category !== 'passage_dialogue' || !onSyncDialogueToPassage) {
+      return;
+    }
+    const cleanLines = lineRows
+      .filter((r) => r.text.trim().length > 0)
+      .map((r) => ({ speakerName: r.speakerName, text: stripTags(r.text) }));
+    onSyncDialogueToPassage(activeTarget.key, cleanLines);
+    setStatusMessage({
+      text: `📝 [${activeTarget.badge} · ${activeTarget.label}] 수정한 대사를 위 교재 본문 원고와 학생 전자책에 즉시 반영·저장했습니다!`,
+    });
+  };
+
+  const handleSaveToTarget = async (
     urlOverride?: string,
     engineOverride?: 'elevenlabs' | 'gemini_tts' | 'uploaded_url'
   ) => {
@@ -525,29 +551,45 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
       });
       return;
     }
-    const res = saveStoredAudioTrack({
+    const res = await saveStoredAudioTrackAsync({
       targetKey: activeTarget.key,
       label: `${activeTarget.badge}: ${activeTarget.label}`,
       script: serializeRowsToScript(lineRows),
       voiceMode: 'dialogue',
       audioUrl: finalUrl,
       engine: engineOverride || generatedEngine,
+      modelId: generatedModelLabel || modelId,
       updatedAt: new Date().toISOString(),
     });
     if (!res.ok) {
       setStatusMessage({ text: res.error || '음원 저장에 실패했습니다.', isError: true });
       return;
     }
-    setStoredTracks(loadAllStoredAudioTracks());
+
+    // Automatically sync edited passage dialogue lines to textbook manuscript too!
+    let syncedBook = false;
+    if (activeTarget.category === 'passage_dialogue' && onSyncDialogueToPassage) {
+      const cleanLines = lineRows
+        .filter((r) => r.text.trim().length > 0)
+        .map((r) => ({ speakerName: r.speakerName, text: stripTags(r.text) }));
+      onSyncDialogueToPassage(activeTarget.key, cleanLines);
+      syncedBook = true;
+    }
+
+    const latest = await loadAllStoredAudioTracksAsync();
+    setStoredTracks(latest);
     setStatusMessage({
-      text: `✅ [${activeTarget.badge} · ${activeTarget.label}] 개별 음원으로 저장·연결되었습니다! 학생 전자책에서도 상황별 분리 플레이어로 표시됩니다.`,
+      text: syncedBook
+        ? `✅ [${activeTarget.badge} · ${activeTarget.label}] 음원 저장 + 수정된 대사 교재 본문 자동 반영 완료! 학생 전자책 탭에 즉시 적용됩니다.`
+        : `✅ [${activeTarget.badge} · ${activeTarget.label}] 개별 음원으로 저장·연결되었습니다! 학생 전자책/문제은행에 즉시 적용됩니다.`,
     });
   };
 
-  const handleDeleteTrack = () => {
+  const handleDeleteTrack = async () => {
     if (!activeTarget) return;
-    deleteStoredAudioTrack(activeTarget.key);
-    setStoredTracks(loadAllStoredAudioTracks());
+    await deleteStoredAudioTrackAsync(activeTarget.key);
+    const latest = await loadAllStoredAudioTracksAsync();
+    setStoredTracks(latest);
     setGeneratedAudioUrl(null);
     setManualAudioUrl('');
     setStatusMessage({ text: '연결된 음원을 해제했습니다. (기본 한국어 TTS로 복귀)' });
@@ -970,6 +1012,17 @@ export const ListeningAudioStudioPanel: React.FC<ListeningAudioStudioPanelProps>
           )}
           <span>{isPreviewSpeaking ? '미리듣기 정지' : '브라우저 무료 미리듣기'}</span>
         </button>
+
+        {activeTarget?.category === 'passage_dialogue' && onSyncDialogueToPassage && (
+          <button
+            type="button"
+            onClick={handleSyncEditedDialogueToBook}
+            className="px-4 py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+          >
+            <Save className="w-4 h-4 text-emerald-700" />
+            <span>수정 대사 교재 본문에 반영</span>
+          </button>
+        )}
       </div>
 
       {/* Status Notice */}

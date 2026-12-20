@@ -265,3 +265,88 @@ export function extractLinesFromListeningItem(
   const rawLines = rawStem.split(/\r?\n/);
   return parseCleanSpokenLines(rawLines, defaultFemaleId, defaultMaleId);
 }
+
+/**
+ * Replace the spoken lines of the Nth (1-based) dialogue unit inside `koContent`,
+ * preserving the section header (`[상황 1: ...]`) and all grammar/other sections untouched!
+ */
+export function replaceDialogueUnitInPassage(
+  koContent: string,
+  unitIndex1Based: number,
+  newLines: { speakerName: string; text: string }[]
+): string {
+  if (!koContent || unitIndex1Based < 1 || newLines.length === 0) return koContent;
+
+  const formattedBody = newLines
+    .filter((l) => l.text.trim().length > 0)
+    .map((l) => {
+      const cleanText = l.text.replace(/\[[a-zA-Z0-9,\s_-]{2,32}\]\s*/g, '').trim();
+      if (!l.speakerName || l.speakerName === '낭독') return cleanText;
+      return `${l.speakerName}: ${cleanText}`;
+    })
+    .join('\n');
+
+  const lines = koContent.split(/\r?\n/);
+  interface BlockSeg {
+    headerLine: string | null;
+    headerText: string;
+    bodyLines: string[];
+    dividerAfter: string | null;
+  }
+
+  const blocks: BlockSeg[] = [];
+  let cur: BlockSeg = { headerLine: null, headerText: '', bodyLines: [], dividerAfter: null };
+
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (/^─{4,}$/.test(trimmed) || /^={4,}$/.test(trimmed)) {
+      cur.dividerAfter = raw;
+      blocks.push(cur);
+      cur = { headerLine: null, headerText: '', bodyLines: [], dividerAfter: null };
+      continue;
+    }
+    const headerMatch = trimmed.match(/^\[([^\]]+)\]$/) || trimmed.match(/^【([^】]+)】$/);
+    if (headerMatch) {
+      if (cur.headerLine !== null || cur.bodyLines.some((b) => b.trim().length > 0)) {
+        blocks.push(cur);
+      }
+      cur = { headerLine: raw, headerText: headerMatch[1].trim(), bodyLines: [], dividerAfter: null };
+      continue;
+    }
+    cur.bodyLines.push(raw);
+  }
+  if (cur.headerLine !== null || cur.bodyLines.some((b) => b.trim().length > 0)) {
+    blocks.push(cur);
+  }
+
+  let matchedIdx = 0;
+  for (const blk of blocks) {
+    if (blk.headerText && EXCLUDED_SECTION_PATTERN.test(blk.headerText)) continue;
+    const spoken = parseCleanSpokenLines(blk.bodyLines);
+    if (spoken.length === 0) continue;
+    const hasDialogueSpeakers = spoken.some((s) => s.speakerName !== '낭독');
+    if (!blk.headerText && !hasDialogueSpeakers && blk.bodyLines.some((l) => /^\d+\./.test(l.trim()))) {
+      continue;
+    }
+    matchedIdx += 1;
+    if (matchedIdx === unitIndex1Based) {
+      blk.bodyLines = formattedBody.split('\n');
+      break;
+    }
+  }
+
+  return blocks
+    .map((b) => {
+      const parts: string[] = [];
+      if (b.headerLine !== null) parts.push(b.headerLine);
+      parts.push(...b.bodyLines.filter((l, i, arr) => !(l.trim() === '' && i === arr.length - 1)));
+      if (b.dividerAfter) {
+        parts.push('');
+        parts.push(b.dividerAfter);
+      }
+      return parts.join('\n');
+    })
+    .join('\n\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
