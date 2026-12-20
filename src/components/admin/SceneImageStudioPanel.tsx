@@ -300,14 +300,14 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-amber-600" />
-            <span>1. 등장인물 캐스팅 (클릭하면 프롬프트 자동 반영 · 다인종 호감형 주연 6인)</span>
+            <span>1. 등장인물 캐스팅 (클릭하면 프롬프트 자동 반영 · 다인종 호감형 주연 7인)</span>
           </label>
           <button
             type="button"
             onClick={() => setShowCastBible((v) => !v)}
             className="text-[11px] font-black text-amber-800 hover:text-amber-950 bg-amber-100/80 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
           >
-            <span>🎭 Flow 기준 얼굴(Ingredients) 프롬프트 8종</span>
+            <span>🎭 Flow 기준 얼굴·전신 프롬프트 {HANUP_CAST_MEMBERS.length}종</span>
             {showCastBible ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
         </div>

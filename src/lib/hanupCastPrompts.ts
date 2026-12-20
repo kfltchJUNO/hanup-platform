@@ -92,6 +92,23 @@ export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
       FULL_BODY_STUDIO_SUFFIX,
   },
   {
+    id: 'yuki',
+    nameKo: '유키',
+    nameEn: 'Yuki',
+    badge: '🇯🇵 일본 남성 유학생',
+    ethnicityRole: '23세 · 디자인/한국문화 교환학생',
+    matchedVoiceKo: '👨 민우 (쾌활한 20대)',
+    signatureOutfitKo: '오트밀 니트 베스트 + 화이트 셔츠 + 다크 브라운 와이드 치노 + 그레이 스니커즈 + 얇은 은테 안경',
+    shortPromptDesc:
+      'Yuki (gentle stylish 23-year-old Japanese male exchange student, soft layered dark brown hair, thin silver round glasses, polite warm smile, oatmeal knit vest over crisp white shirt)',
+    referencePortraitPrompt:
+      'Medium close-up portrait of a gentle stylish 23-year-old Japanese male university exchange student named Yuki with soft layered dark brown hair, thin minimalist silver round glasses, kind polite eyes, and a warm approachable smile, wearing a cozy oatmeal-beige knit vest layered over a crisp white collared shirt, standing on a sunlit modern Seoul street lined with cozy cafes and bookstores, ' +
+      HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of Yuki, a gentle stylish 23-year-old Japanese male university exchange student with soft layered dark brown hair, thin minimalist silver round glasses, and a warm polite smile, wearing his signature Japanese-minimalist Seoul campus outfit: a cozy oatmeal-beige knit sweater vest layered over a crisp white long-sleeve cotton shirt, relaxed dark espresso-brown wide-leg chino trousers, clean light gray suede sneakers, and a sleek black crossbody messenger bag, ' +
+      FULL_BODY_STUDIO_SUFFIX,
+  },
+  {
     id: 'maria',
     nameKo: '마리아',
     nameEn: 'Maria',
@@ -223,10 +240,10 @@ export const CHAPTER_SCENE_PRESETS: Record<string, ChapterScenePreset> = {
     defaultCaptionKo: '린, 아마라, 마이클이 대학 강의실에서 수업 공지를 확인하고 발표를 준비하고 있어요.',
   },
   ch_prep_10: {
-    defaultCastIds: ['michael', 'staff'],
+    defaultCastIds: ['yuki', 'staff'],
     sceneActionEn:
-      'at the bright wooden information desk of a modern Seoul public library filled with bookshelves, Michael smiling while receiving a library membership card and Korean books from a friendly librarian',
-    defaultCaptionKo: '마이클이 공공 도서관에서 회원증을 발급받고 책을 빌리고 있어요.',
+      'at the bright wooden information desk of a modern Seoul public library filled with bookshelves, Yuki smiling politely while receiving a library membership card and Korean books from a friendly librarian',
+    defaultCaptionKo: '유키가 공공 도서관에서 회원증을 발급받고 책을 빌리고 있어요.',
   },
   ch_prep_11: {
     defaultCastIds: ['sujin', 'maria', 'grandma'],
@@ -235,10 +252,10 @@ export const CHAPTER_SCENE_PRESETS: Record<string, ChapterScenePreset> = {
     defaultCaptionKo: '수진과 마리아가 순분 할머니와 함께 한복을 입고 추석 송편을 빚고 있어요.',
   },
   ch_prep_12: {
-    defaultCastIds: ['michael', 'lin', 'maria', 'amara'],
+    defaultCastIds: ['michael', 'lin', 'yuki', 'maria', 'amara'],
     sceneActionEn:
-      'a diverse group of four happy international university students in a bright sunlit Seoul study lounge holding Korean study notebooks and exam admission tickets, giving cheerful thumbs-up and encouraging smiles',
-    defaultCaptionKo: '마이클, 린, 마리아, 아마라가 TOPIK I 시험 합격을 응원하며 파이팅하고 있어요.',
+      'a diverse group of five happy international university students in a bright sunlit Seoul study lounge holding Korean study notebooks and exam admission tickets, giving cheerful thumbs-up and encouraging smiles',
+    defaultCaptionKo: '마이클, 린, 유키, 마리아, 아마라가 TOPIK I 시험 합격을 응원하며 파이팅하고 있어요.',
   },
 };
 
