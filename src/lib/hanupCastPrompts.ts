@@ -144,36 +144,36 @@ export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
   },
   {
     id: 'staff_male',
-    nameKo: '한국인 남성 직원/의사',
+    nameKo: '한국인 남성 직원/매니저',
     nameEn: 'Korean Male Staff',
     badge: '🇰🇷 한국인 남성 조연',
-    ethnicityRole: '38세 · 친절한 현지 직원/약사/사서',
-    matchedVoiceKo: '👨 민수 (30대 후반 서울)',
-    signatureOutfitKo: '깔끔한 화이트 셔츠 + 차콜/네이비 블레이저 + 슬랙스 + 블랙 로퍼',
+    ethnicityRole: '28세 · 훈훈하고 친절한 현지 직원/매니저',
+    matchedVoiceKo: '👨 민우 / 준호 (서울)',
+    signatureOutfitKo: '깔끔한 화이트 셔츠 + 슬림 네이비 블레이저 + 차콜 슬랙스 + 블랙 로퍼',
     shortPromptDesc:
-      'a polite trustworthy 38-year-old Korean male staff member with neat short hair and warm smile in a crisp white shirt and navy blazer',
+      'a handsome friendly 28-year-old Korean male staff member with neat modern styled dark hair, bright charismatic smile, crisp white shirt and slim navy blazer',
     referencePortraitPrompt:
-      'Medium close-up portrait of a polite trustworthy 38-year-old Korean man working as a shop manager, pharmacist, or librarian in Seoul, with neat short black hair, warm reassuring eyes, and a friendly professional smile, wearing a crisp white button-down shirt under a dark navy tailored blazer, inside a bright modern Korean reception interior, ' +
+      'Medium close-up portrait of a handsome, refined, friendly 28-year-old Korean man working as a modern Seoul cafe manager, boutique staff, or librarian, with stylish neat dark Korean hairstyle, bright clear eyes, well-groomed K-drama actor vibe, and a warm charming welcoming smile, wearing a crisp white button-down shirt under a slim tailored dark navy blazer, inside a sunlit modern Seoul interior, ' +
       HANUP_MASTER_STYLE_SUFFIX,
     fullBodyOutfitPrompt:
-      'Full-body standing portrait of a polite trustworthy 38-year-old Korean male staff member (shop manager / librarian / specialist) with neat short black hair and warm welcoming smile, wearing clean smart professional Korean attire: a crisp white button-down shirt, neat dark navy tailored blazer, straight-fit charcoal dress slacks, leather belt, and polished black leather loafers, ' +
+      'Full-body standing portrait of a handsome, refined, friendly 28-year-old Korean male staff member with stylish neat dark Korean hairstyle and warm charming smile, wearing sharp modern Seoul smart-professional attire: a crisp white button-down shirt, slim-fit tailored dark navy blazer, sleek charcoal dress slacks, minimalist leather belt, and polished black leather loafers, ' +
       FULL_BODY_STUDIO_SUFFIX,
   },
   {
     id: 'staff_female',
-    nameKo: '한국인 여성 직원/사서',
+    nameKo: '한국인 여성 직원/매니저',
     nameEn: 'Korean Female Staff',
     badge: '🇰🇷 한국인 여성 조연',
-    ethnicityRole: '32세 · 친절한 점원/사서/약사',
-    matchedVoiceKo: '👩 하린 (차분한 30대)',
-    signatureOutfitKo: '아이보리 블라우스 + 베이지/네이비 조끼 또는 재킷 + 블랙 슬랙스 + 로우힐 로퍼',
+    ethnicityRole: '27세 · 화사하고 친절한 점원/사서/매니저',
+    matchedVoiceKo: '👩 채원 / 유진 (서울)',
+    signatureOutfitKo: '실키 아이보리 블라우스 + 슬림 네이비/베이지 재킷 + 하이웨이스트 슬랙스 + 로퍼',
     shortPromptDesc:
-      'a warm polite 32-year-old Korean female staff member with a neat low ponytail and welcoming smile in an ivory blouse and soft navy blazer',
+      'a pretty graceful 27-year-old Korean female staff member with neat glossy dark brown low ponytail, radiant warm smile, silky ivory blouse and tailored blazer',
     referencePortraitPrompt:
-      'Medium close-up portrait of a warm polite 32-year-old Korean woman working as a boutique manager, librarian, or clinic specialist in Seoul, with neat dark brown hair tied in a tidy low ponytail, kind smiling eyes, and natural clean makeup, wearing an ivory collared blouse under a tailored soft navy blazer, inside a bright modern Seoul shop interior, ' +
+      'Medium close-up portrait of a pretty, graceful, radiant 27-year-old Korean woman working as a modern Seoul boutique manager, librarian, or clinic specialist, with glossy dark brown hair styled in a chic neat low ponytail with soft side bangs, clear bright eyes, refined K-drama actress vibe, natural glowing light makeup, and a warm welcoming smile, wearing a silky ivory blouse under a tailored soft navy blazer, inside a bright sunlit modern Seoul shop, ' +
       HANUP_MASTER_STYLE_SUFFIX,
     fullBodyOutfitPrompt:
-      'Full-body standing portrait of a warm polite 32-year-old Korean female staff member (boutique staff / librarian / specialist) with neat dark brown hair in a low ponytail and welcoming smile, wearing clean smart-professional Seoul attire: an ivory collared blouse tucked into tailored black ankle-length slacks, a soft navy single-breasted blazer, and neat black low-heel leather loafers, ' +
+      'Full-body standing portrait of a pretty, graceful, radiant 27-year-old Korean female staff member with glossy dark brown hair in a chic neat low ponytail and warm welcoming smile, wearing polished modern Seoul smart-professional attire: a silky ivory collared blouse tucked into tailored high-waisted black ankle-length slacks, a slim soft navy tailored blazer, and sleek black low-heel leather loafers, ' +
       FULL_BODY_STUDIO_SUFFIX,
   },
   {
