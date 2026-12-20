@@ -1,6 +1,6 @@
 /**
  * 🎭 HanUp Official 6-Character Photorealistic Cast & Google Flow / Gemini Scene Prompt Builder
- * Keeps consistent friendly, diverse characters across all Korean textbook chapters!
+ * Keeps consistent friendly, diverse characters (Face + Full-Body Signature Outfit) across all Korean textbook chapters!
  */
 
 export interface HanUpCastMember {
@@ -10,12 +10,17 @@ export interface HanUpCastMember {
   badge: string;
   ethnicityRole: string;
   matchedVoiceKo: string;
+  signatureOutfitKo: string;
   shortPromptDesc: string; // inserted into multi-character scene prompts
-  referencePortraitPrompt: string; // standalone portrait prompt for Google Flow Ingredients
+  referencePortraitPrompt: string; // standalone face/bust portrait prompt for Google Flow Ingredients
+  fullBodyOutfitPrompt: string; // standalone head-to-toe outfit reference prompt for Google Flow Ingredients
 }
 
 export const HANUP_MASTER_STYLE_SUFFIX =
   'Korean lifestyle editorial photography, realistic candid photo shot on 35mm lens, soft natural Seoul daylight, warm clean color grading, shallow depth of field, authentic modern Korean setting, natural approachable smile, high detail skin texture, 16:9 aspect ratio, no text, no watermark, no logos';
+
+const FULL_BODY_STUDIO_SUFFIX =
+  'full-body head-to-toe standing character reference photo showing shoes and full outfit clearly, relaxed natural standing pose facing camera with a friendly approachable smile, clean bright softly lit minimal Seoul studio / neutral off-white plaster backdrop, crisp fabric texture, realistic photography shot on 50mm lens, vertical 9:16 or 3:4 framing, no text, no watermark';
 
 export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
   {
@@ -25,11 +30,15 @@ export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
     badge: '🇰🇷 한국인 여성',
     ethnicityRole: '25세 · 한국인 멘토/대학원생',
     matchedVoiceKo: '👩 유진 (30대 서울)',
+    signatureOutfitKo: '크림색 니트 가디건 + 아이보리 티셔츠 + 베이지 와이드 슬랙스 + 로퍼',
     shortPromptDesc:
-      'Sujin (friendly 25-year-old Korean woman, shoulder-length soft dark brown hair, warm gentle smile, cream knit cardigan)',
+      'Sujin (friendly 25-year-old Korean woman, shoulder-length soft dark brown hair, warm gentle smile, cream knit cardigan over white tee and beige slacks)',
     referencePortraitPrompt:
       'Medium close-up portrait of a friendly 25-year-old Korean woman named Sujin with shoulder-length soft dark brown hair, warm gentle eyes, natural light makeup, and an approachable genuine smile, wearing a cozy cream knit cardigan over a white t-shirt, standing inside a bright sunlit modern Seoul cafe, ' +
       HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of Sujin, a friendly 25-year-old Korean woman with shoulder-length soft dark brown hair and warm gentle smile, wearing her signature neat Seoul mentor outfit: a cozy cream knit cardigan over a tucked-in white cotton t-shirt, high-waisted warm beige wide-leg slacks, brown leather loafers, and a small minimalist tan crossbody bag, ' +
+      FULL_BODY_STUDIO_SUFFIX,
   },
   {
     id: 'minsu',
@@ -38,11 +47,15 @@ export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
     badge: '🇰🇷 한국인 남성',
     ethnicityRole: '26세 · 한국인 친구/회사원',
     matchedVoiceKo: '👨 준호 / 민우 (서울)',
+    signatureOutfitKo: '연청 옥스포드 셔츠 + 네이비 캐주얼 재킷 + 차콜 치노팬츠 + 화이트 스니커즈',
     shortPromptDesc:
-      'Minsu (friendly 26-year-old Korean man, neat short dark hair, cheerful trustworthy smile, light blue oxford shirt and navy casual jacket)',
+      'Minsu (friendly 26-year-old Korean man, neat short dark hair, cheerful trustworthy smile, light blue oxford shirt under navy casual jacket)',
     referencePortraitPrompt:
       'Medium close-up portrait of a friendly 26-year-old Korean man named Minsu with neat modern Korean short dark hair, warm trustworthy eyes, and a relaxed cheerful smile, wearing a light blue oxford shirt layered under a navy casual jacket, standing on a clean tree-lined Seoul university street in soft afternoon sunlight, ' +
       HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of Minsu, a friendly 26-year-old Korean man with neat short dark Korean hairstyle and warm relaxed smile, wearing his signature smart-casual Seoul outfit: an unbuttoned navy tailored casual jacket over a crisp light blue oxford shirt, slim charcoal chino trousers, clean white leather sneakers, and a simple silver wristwatch, ' +
+      FULL_BODY_STUDIO_SUFFIX,
   },
   {
     id: 'michael',
@@ -51,11 +64,15 @@ export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
     badge: '🇺🇸 백인 남성 유학생',
     ethnicityRole: '24세 · 미국/유럽권 교환학생',
     matchedVoiceKo: '👨 민우 (쾌활한 20대)',
+    signatureOutfitKo: '올리브 셔츠재킷 + 화이트 티셔츠 + 생지 데님 + 캔버스 백팩 + 브라운 워커/스니커즈',
     shortPromptDesc:
       'Michael (approachable 24-year-old American Caucasian male exchange student, neatly styled light brown hair, warm smile, olive overshirt over white tee and canvas backpack)',
     referencePortraitPrompt:
       'Medium close-up portrait of a warm approachable 24-year-old American Caucasian male university exchange student named Michael with neatly styled light brown hair, friendly smile, wearing a clean olive overshirt over a white tee and carrying a dark canvas backpack strap, standing near a modern Seoul subway station plaza, ' +
       HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of Michael, a friendly 24-year-old American Caucasian male university exchange student with neatly styled light brown hair and warm smile, wearing his signature campus traveler outfit: an olive green cotton overshirt layered over a clean white crew-neck t-shirt, straight-fit dark blue jeans, beige suede casual sneakers, and a charcoal canvas backpack slung over one shoulder, ' +
+      FULL_BODY_STUDIO_SUFFIX,
   },
   {
     id: 'lin',
@@ -64,24 +81,32 @@ export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
     badge: '🌏 동아시아 여성 유학생',
     ethnicityRole: '23세 · 경영학과 유학생',
     matchedVoiceKo: '👩 채원 / 지안 (20대)',
+    signatureOutfitKo: '파스텔 베이지 트렌치코트 + 스트라이프 니트 + 네이비 미디스커트(또는 슬랙스) + 토트백',
     shortPromptDesc:
       'Lin (bright 23-year-old East Asian female international student, long straight black hair, delicate warm smile, pastel beige trench coat over striped top)',
     referencePortraitPrompt:
       'Medium close-up portrait of a bright intelligent 23-year-old East Asian female international student named Lin with long silky straight black hair, delicate warm smile, wearing a neat pastel beige trench coat over a striped top and holding a notebook, standing on a modern Korean university campus courtyard, ' +
       HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of Lin, a bright polished 23-year-old East Asian female international student with long straight silky black hair and warm smile, wearing her signature chic campus outfit: a tailored light beige mid-length trench coat worn open over a fine navy-and-white striped knit top, pleated dark navy midi skirt, white ankle socks with classic black Mary Jane flats, holding a structured cream tote bag, ' +
+      FULL_BODY_STUDIO_SUFFIX,
   },
   {
-    id: 'lan',
-    nameKo: '란',
-    nameEn: 'Lan',
-    badge: '🌏 동남아 여성 유학생',
-    ethnicityRole: '23세 · 한국어 열정 유학생',
-    matchedVoiceKo: '👩 서하 (나긋한 20대)',
+    id: 'maria',
+    nameKo: '마리아',
+    nameEn: 'Maria',
+    badge: '🇷🇺 러시아 여성 유학생',
+    ethnicityRole: '24세 · 한국어·문화 전공 유학생',
+    matchedVoiceKo: '👩 서하 / 채원 (20대)',
+    signatureOutfitKo: '스카이블루 니트 스웨터 + 화이트 코튼 셔츠 카라 레이어드 + 연청 데님 + 아이보리 캔버스 스니커즈',
     shortPromptDesc:
-      'Lan (cheerful 23-year-old Southeast Asian female international student, warm tan skin, half-up dark wavy hair, bright engaging smile, sky-blue cotton blouse)',
+      'Maria (bright approachable 24-year-old Russian female international student, soft honey-blonde wavy hair tied half-up, clear light eyes, genuine warm smile, sky-blue knit sweater over white collared shirt)',
     referencePortraitPrompt:
-      'Medium close-up portrait of a cheerful friendly 23-year-old Southeast Asian female international student named Lan with warm tan skin, half-up dark wavy hair, bright engaging smile, wearing a soft sky-blue cotton blouse and carrying a tote bag, seated in a warm sunlit Korean neighborhood street cafe, ' +
+      'Medium close-up portrait of a warm approachable 24-year-old Russian female international university student named Maria with soft honey-blonde wavy hair in a neat half-up style, bright friendly eyes, natural minimal makeup, and a genuine cheerful smile, wearing a cozy pastel sky-blue knit sweater layered over a white cotton shirt collar, standing in a bright sunlit Seoul neighborhood cafe street, ' +
       HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of Maria, a bright friendly 24-year-old Russian female international university student with soft honey-blonde wavy hair tied half-up and cheerful warm smile, wearing her signature cozy campus outfit: a pastel sky-blue knit pullover layered over a crisp white collared shirt, straight-fit light wash blue denim jeans, clean ivory canvas sneakers, and a soft beige shoulder tote bag, ' +
+      FULL_BODY_STUDIO_SUFFIX,
   },
   {
     id: 'amara',
@@ -90,11 +115,15 @@ export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
     badge: '🌍 흑인/글로벌 여성 유학생',
     ethnicityRole: '25세 · 미디어/사진 전공 유학생',
     matchedVoiceKo: '👩 지안 (당찬 20대)',
+    signatureOutfitKo: '머스터드 니트 + 중청 데님 재킷 + 카키 카고/와이드 팬츠 + 미러리스 카메라 + 하이탑 스니커즈',
     shortPromptDesc:
-      'Amara (radiant 25-year-old Black female international student, neat shoulder-length box braids, joyful smile, mustard knit sweater and denim jacket)',
+      'Amara (radiant 25-year-old Black female international student, neat shoulder-length box braids, joyful smile, mustard knit sweater and denim jacket with compact camera)',
     referencePortraitPrompt:
       'Medium close-up portrait of a radiant stylish 25-year-old Black female international student named Amara with neat shoulder-length box braids, expressive joyful smile, wearing a warm mustard knit sweater and denim jacket with a compact mirrorless camera strap around her shoulder, in a sunlit green park in Seoul, ' +
       HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of Amara, a radiant stylish 25-year-old Black female international university student with neat shoulder-length box braids and bright joyful smile, wearing her signature creative photography student outfit: a cropped medium-wash blue denim jacket over a warm mustard ribbed knit sweater, relaxed olive-khaki wide cargo pants, white-and-tan sporty sneakers, with a compact silver mirrorless camera hanging cleanly on a leather strap across her torso, ' +
+      FULL_BODY_STUDIO_SUFFIX,
   },
   {
     id: 'staff',
@@ -103,11 +132,15 @@ export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
     badge: '🇰🇷 한국인 조연',
     ethnicityRole: '30~40대 · 친절한 현지 직원/전문가',
     matchedVoiceKo: '👨 민수 / 👩 하린',
+    signatureOutfitKo: '깔끔한 화이트 셔츠 + 네이비 앞치마/가운/블레이저 + 단정한 정장 바지',
     shortPromptDesc:
       'a polite smiling 35-year-old Korean staff member in neat professional attire',
     referencePortraitPrompt:
       'Medium close-up portrait of a polite warm 35-year-old Korean shop manager / specialist with neat dark hair and welcoming smile, wearing clean smart-casual attire inside a bright modern Seoul shop, ' +
       HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of a polite warm-hearted 35-year-old Korean store manager and specialist with neat dark hair and welcoming smile, wearing clean smart professional attire: a crisp white button-down shirt, neat dark navy tailored blazer (or clean vest), dark navy dress slacks, and polished black dress shoes, ' +
+      FULL_BODY_STUDIO_SUFFIX,
   },
   {
     id: 'grandma',
@@ -116,11 +149,15 @@ export const HANUP_CAST_MEMBERS: HanUpCastMember[] = [
     badge: '🇰🇷 한국인 어르신',
     ethnicityRole: '70대 · 푸근한 한국 할머니',
     matchedVoiceKo: '👵 순분 (푸근한 할머니)',
+    signatureOutfitKo: '은은한 파스텔 한복(연분홍 저고리·연하늘 치마) 또는 따뜻한 라벤더 니트 가디건',
     shortPromptDesc:
-      'Grandmother Sunbun (kind warm-hearted 70-year-old Korean grandmother with silver-streaked tied hair and gentle smiling eyes, wearing soft pastel Korean hanbok or warm cardigan)',
+      'Grandmother Sunbun (kind warm-hearted 70-year-old Korean grandmother with silver-streaked tied hair and gentle smiling eyes, wearing soft pastel Korean hanbok)',
     referencePortraitPrompt:
       'Medium close-up portrait of a warm-hearted 70-year-old Korean grandmother with gentle smiling eyes and neatly pinned hair, wearing a soft pastel traditional Korean hanbok in a sunlit wooden hanok living room, ' +
       HANUP_MASTER_STYLE_SUFFIX,
+    fullBodyOutfitPrompt:
+      'Full-body standing portrait of Grandmother Sunbun, a kind warm-hearted 70-year-old Korean grandmother with neatly tied silver-streaked hair and gentle loving smile, wearing a graceful pastel traditional Korean hanbok (soft blush-pink jeogori jacket with delicate ribbon tie and flowing pale sky-blue chima skirt) with white traditional Korean shoes (kkotsin), ' +
+      FULL_BODY_STUDIO_SUFFIX,
   },
 ];
 
@@ -150,10 +187,10 @@ export const CHAPTER_SCENE_PRESETS: Record<string, ChapterScenePreset> = {
     defaultCaptionKo: '수진이 서울 지하철역 노선도 앞에서 마이클에게 환승 방법을 안내하고 있어요.',
   },
   ch_prep_04: {
-    defaultCastIds: ['lan', 'minsu'],
+    defaultCastIds: ['maria', 'minsu'],
     sceneActionEn:
       'seated at a clean cozy traditional-modern Korean restaurant table in Seoul with steaming bulgogi, doenjang-jjigae, rice bowls, and colorful banchan side dishes, smiling happily while looking at the menu and ordering',
-    defaultCaptionKo: '란과 민수가 한국 식당에서 덜 매운 불고기와 반찬을 맛있게 주문하고 있어요.',
+    defaultCaptionKo: '마리아와 민수가 한국 식당에서 덜 매운 불고기와 반찬을 맛있게 주문하고 있어요.',
   },
   ch_prep_05: {
     defaultCastIds: ['amara', 'minsu'],
@@ -162,10 +199,10 @@ export const CHAPTER_SCENE_PRESETS: Record<string, ChapterScenePreset> = {
     defaultCaptionKo: '아마라와 민수가 주말에 공원에서 사진을 찍으며 즐겁게 산책하고 있어요.',
   },
   ch_prep_06: {
-    defaultCastIds: ['lan', 'amara'],
+    defaultCastIds: ['maria', 'amara'],
     sceneActionEn:
       'strolling along a scenic Seoul street lined with autumn trees under a partly cloudy sky, wearing light jackets and holding reusable eco tumblers and a compact umbrella while chatting about the weather',
-    defaultCaptionKo: '란과 아마라가 환절기 날씨 이야기를 나누며 개인 텀블러를 들고 걷고 있어요.',
+    defaultCaptionKo: '마리아와 아마라가 환절기 날씨 이야기를 나누며 개인 텀블러를 들고 걷고 있어요.',
   },
   ch_prep_07: {
     defaultCastIds: ['michael', 'lin', 'sujin'],
@@ -174,10 +211,10 @@ export const CHAPTER_SCENE_PRESETS: Record<string, ChapterScenePreset> = {
     defaultCaptionKo: '마이클과 린이 수진의 새집 집들이에 세제와 휴지 선물을 들고 찾아왔어요.',
   },
   ch_prep_08: {
-    defaultCastIds: ['lan', 'staff'],
+    defaultCastIds: ['maria', 'staff'],
     sceneActionEn:
-      'inside a clean bright modern Korean pharmacy / clinic reception in Seoul, a friendly Korean pharmacist in a white coat explaining medicine packets and prescription instructions gently to Lan',
-    defaultCaptionKo: '란이 약국에서 친절한 약사 선생님께 처방약 복용법을 설명 듣고 있어요.',
+      'inside a clean bright modern Korean pharmacy / clinic reception in Seoul, a friendly Korean pharmacist in a white coat explaining medicine packets and prescription instructions gently to Maria',
+    defaultCaptionKo: '마리아가 약국에서 친절한 약사 선생님께 처방약 복용법을 설명 듣고 있어요.',
   },
   ch_prep_09: {
     defaultCastIds: ['lin', 'amara', 'michael'],
@@ -192,16 +229,16 @@ export const CHAPTER_SCENE_PRESETS: Record<string, ChapterScenePreset> = {
     defaultCaptionKo: '마이클이 공공 도서관에서 회원증을 발급받고 책을 빌리고 있어요.',
   },
   ch_prep_11: {
-    defaultCastIds: ['sujin', 'lan', 'grandma'],
+    defaultCastIds: ['sujin', 'maria', 'grandma'],
     sceneActionEn:
       'seated warmly together on a sunlit traditional Korean hanok wooden floor wearing pastel Korean hanbok, joyfully making half-moon songpyeon rice cakes for Chuseok holiday together',
-    defaultCaptionKo: '수진과 란이 순분 할머니와 함께 한복을 입고 추석 송편을 빚고 있어요.',
+    defaultCaptionKo: '수진과 마리아가 순분 할머니와 함께 한복을 입고 추석 송편을 빚고 있어요.',
   },
   ch_prep_12: {
-    defaultCastIds: ['michael', 'lin', 'lan', 'amara'],
+    defaultCastIds: ['michael', 'lin', 'maria', 'amara'],
     sceneActionEn:
       'a diverse group of four happy international university students in a bright sunlit Seoul study lounge holding Korean study notebooks and exam admission tickets, giving cheerful thumbs-up and encouraging smiles',
-    defaultCaptionKo: '마이클, 린, 란, 아마라가 TOPIK I 시험 합격을 응원하며 파이팅하고 있어요.',
+    defaultCaptionKo: '마이클, 린, 마리아, 아마라가 TOPIK I 시험 합격을 응원하며 파이팅하고 있어요.',
   },
 };
 
@@ -236,7 +273,6 @@ export function buildChapterScenePrompt(params: {
   let sceneAction = params.customSceneFocus?.trim() || preset?.sceneActionEn || '';
 
   if (!sceneAction) {
-    // Generic fallback derived from chapter title / passage keywords
     const text = `${params.chapterTitle} ${(params.koContent || '').slice(0, 220)}`;
     if (/(카페|약속|커피)/.test(text)) {
       sceneAction = 'chatting warmly at a bright sunlit modern Seoul cafe with coffee cups on the table';

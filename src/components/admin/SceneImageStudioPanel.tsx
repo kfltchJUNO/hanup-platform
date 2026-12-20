@@ -344,13 +344,13 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
         {showCastBible && (
           <div className="p-3.5 rounded-2xl bg-white border border-amber-200 space-y-2.5 shadow-xs">
             <p className="text-[11px] font-bold text-slate-600">
-              💡 구글 플로우(Flow)의 <strong>Ingredients(참조 인물)</strong> 에 아래 기준 얼굴 프롬프트로 1장씩 먼저 생성해 등록해 두시면, 모든 강에서 <strong>같은 얼굴의 일관된 실사 캐릭터</strong>가 등장합니다!
+              💡 구글 플로우(Flow)의 <strong>Ingredients(참조 인물)</strong> 에 각 캐릭터의 <strong>① 얼굴 에셋</strong>과 <strong>② 전신(복장) 에셋</strong>을 함께 등록해 두시면, 모든 강에서 <strong>얼굴과 시그니처 의상이 100% 일관된 실사 캐릭터</strong>가 등장합니다!
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {HANUP_CAST_MEMBERS.map((m) => (
                 <div
                   key={m.id}
-                  className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
+                  className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2"
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-black text-slate-900 truncate">
@@ -359,22 +359,42 @@ export const SceneImageStudioPanel: React.FC<SceneImageStudioPanelProps> = ({
                     <div className="text-[10px] text-slate-500 truncate">
                       {m.ethnicityRole} · 성우 {m.matchedVoiceKo}
                     </div>
+                    <div className="text-[10px] text-amber-800 font-semibold truncate mt-0.5">
+                      👔 복장: {m.signatureOutfitKo}
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void copyToClipboard(m.referencePortraitPrompt, `ref_${m.id}`)}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-amber-600 text-white text-[10px] font-black shrink-0 flex items-center gap-1 cursor-pointer"
-                  >
-                    {copiedKey === `ref_${m.id}` ? (
-                      <>
-                        <Check className="w-3 h-3" /> 복사됨
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" /> 기준 프롬프트 복사
-                      </>
-                    )}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void copyToClipboard(m.referencePortraitPrompt, `ref_${m.id}`)}
+                      className="flex-1 px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-amber-600 text-white text-[10px] font-black flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      {copiedKey === `ref_${m.id}` ? (
+                        <>
+                          <Check className="w-3 h-3" /> 얼굴 복사됨
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" /> 😀 얼굴 프롬프트
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void copyToClipboard(m.fullBodyOutfitPrompt, `body_${m.id}`)}
+                      className="flex-1 px-2 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      {copiedKey === `body_${m.id}` ? (
+                        <>
+                          <Check className="w-3 h-3" /> 전신 복사됨
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" /> 👔 전신(복장) 프롬프트
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
