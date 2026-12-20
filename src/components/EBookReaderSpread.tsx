@@ -48,6 +48,11 @@ import {
   subscribeToAudioUpdates,
   StoredAudioTrack,
 } from '../lib/audioStore';
+import {
+  getSceneImageAsync,
+  subscribeToSceneImageUpdates,
+  StoredSceneImage,
+} from '../lib/sceneImageStore';
 import { extractDialogueUnitsFromPassage } from '../lib/dialogueParser';
 
 export type PaperTheme = 'cream' | 'white' | 'sepia';
@@ -110,8 +115,33 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
   const totalSpreads = hasMultiSpread ? 3 : 1;
   const [activeSpread, setActiveSpread] = useState<number>(0);
 
-  // Image error fallback
+  // Image error fallback + Admin-pasted custom scene photo (IndexedDB)
   const [sceneImgError, setSceneImgError] = useState<boolean>(false);
+  const [customSceneImage, setCustomSceneImage] = useState<StoredSceneImage | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const cid = currentBlock.chapterId;
+    if (!cid) {
+      setCustomSceneImage(null);
+      return;
+    }
+    const refreshImg = async () => {
+      const saved = await getSceneImageAsync(cid);
+      if (active) {
+        setCustomSceneImage(saved);
+        if (saved) setSceneImgError(false);
+      }
+    };
+    void refreshImg();
+    const unsub = subscribeToSceneImageUpdates(() => {
+      void refreshImg();
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [currentBlock.chapterId]);
 
   // Active selected vocabulary for margin note
   const [activeVocab, setActiveVocab] = useState<VocabAnnotation | null>(
@@ -919,10 +949,26 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                       </div>
                     )}
 
-                    {/* Situation Illustration / Scene Photo Card */}
-                    {prepRichContent && (
+                    {/* Situation Illustration / Admin-Pasted Photorealistic Scene Card */}
+                    {(customSceneImage?.imageDataUrl || prepRichContent) && (
                       <div className="rounded-2xl overflow-hidden border border-black/10 shadow-xs bg-white font-sans">
-                        {!sceneImgError ? (
+                        {customSceneImage?.imageDataUrl ? (
+                          <div className="relative aspect-video max-h-56 w-full bg-slate-100 overflow-hidden">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={customSceneImage.imageDataUrl}
+                              alt={customSceneImage.captionKo || chapterTitle}
+                              className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                            <div className="absolute bottom-2.5 left-3 right-3 text-white flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold leading-snug drop-shadow">
+                                {prepRichContent?.sceneEmoji ? `${prepRichContent.sceneEmoji} ` : '📸 '}
+                                {customSceneImage.captionKo || prepRichContent?.sceneCaptionKo || chapterTitle}
+                              </span>
+                            </div>
+                          </div>
+                        ) : prepRichContent && !sceneImgError ? (
                           <div className="relative h-44 sm:h-48 w-full bg-slate-100 overflow-hidden">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -938,7 +984,7 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                               </span>
                             </div>
                           </div>
-                        ) : (
+                        ) : prepRichContent ? (
                           <div
                             className={`h-36 w-full bg-gradient-to-r ${prepRichContent.sceneGradient} text-white p-4 flex flex-col justify-between`}
                           >
@@ -951,7 +997,7 @@ export const EBookReaderSpread: React.FC<EBookReaderSpreadProps> = ({
                               <p className="text-xs font-bold">{prepRichContent.sceneCaptionKo}</p>
                             </div>
                           </div>
-                        )}
+                        ) : null}
                       </div>
                     )}
 

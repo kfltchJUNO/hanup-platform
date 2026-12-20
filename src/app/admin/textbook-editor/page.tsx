@@ -30,6 +30,7 @@ import {
 } from '../../../mock/syllabusData';
 import { TRACK_B_CURRICULUM } from '../../../mock/trackBCurriculumData';
 import { ListeningAudioStudioPanel } from '../../../components/admin/ListeningAudioStudioPanel';
+import { SceneImageStudioPanel } from '../../../components/admin/SceneImageStudioPanel';
 import { replaceDialogueUnitInPassage } from '../../../lib/dialogueParser';
 
 type TemplateType =
@@ -1183,6 +1184,13 @@ ${audSummary}
               </div>
             </div>
           </div>
+
+          {/* Section 2.4: Admin Scene Image Prompt & 1-Click Clipboard Paste Studio */}
+          <SceneImageStudioPanel
+            chapterId={currentChapterMeta.chapterId}
+            chapterTitle={title || currentChapterMeta.titleKo}
+            koContent={koContent}
+          />
 
           {/* Section 2.5: Admin Listening Audio Studio (AI TTS & MP3 Attachment) */}
           <ListeningAudioStudioPanel
