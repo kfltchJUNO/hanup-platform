@@ -256,9 +256,9 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
   };
 
   const quickPrompts = [
-    '이 문장의 맞춤법과 띄어쓰기가 맞나요?',
-    '더 자연스러운 표현 대안 2~3가지를 비교해 주세요.',
-    '앞 문장과 뒤 문장의 연결이 자연스러운가요?',
+    '방금 쓴 글에서 맞춤법이나 띄어쓰기 오류가 있나요?',
+    '제가 쓴 문장 중 어색한 부분의 표현 대안 2~3가지를 비교해 주세요.',
+    '지금까지 쓴 문장들의 연결과 흐름이 자연스러운가요?',
   ];
 
   return (
@@ -401,8 +401,12 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
               </span>
             </div>
 
-            {/* Allowed Scope Notice */}
-            <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-1.5">
+            {/* Allowed Scope & Draft Auto-Link Notice */}
+            <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                <span>✓ 왼쪽 작성 글 자동 연동 (질문 시 현재 글 기반 답변)</span>
+                <span className="font-mono shrink-0">현재 {charCountWithSpaces}자</span>
+              </div>
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
                 <Info className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                 <span>허용된 AI 활용 범위 (글 전체 대필 불가)</span>
@@ -426,11 +430,10 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
             {chatMessages.length === 0 ? (
               <div className="space-y-3 text-center py-6">
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  글을 쓰다가 궁금한 어휘·맞춤법·문법·표현 대안·문장 연결성이
-                  있으면 자유롭게 질문해 보세요.
+                  왼쪽에 작성 중인 글을 AI가 자동으로 함께 읽고 답변합니다.
                   <br />
-                  (AI는 글 전체를 대신 써 주지 않으며, 짧은 대안과 이유만
-                  제시합니다.)
+                  글을 따로 복사해 넣지 않아도 맞춤법·문법·표현 대안·연결성을
+                  자유롭게 질문해 보세요. (글 전체 대필은 불가합니다.)
                 </p>
                 <div className="flex flex-col gap-1.5">
                   {quickPrompts.map((qp) => (

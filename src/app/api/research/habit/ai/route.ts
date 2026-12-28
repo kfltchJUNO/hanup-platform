@@ -12,10 +12,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MODEL_CANDIDATES = [
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-2.5-pro',
-  'gemini-1.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-3.8-flash',
+  'gemini-3.7-flash',
+  'gemini-flash-lite-latest',
 ];
 
 function getGeminiKeys(): string[] {
@@ -125,11 +127,15 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const currentUserMessage = `[현재 작성 중인 글 스냅샷 (${draftText.length}자, 공백 포함)]
+    const currentUserMessage = `[현재 작성 중인 글 스냅샷 (공백 포함 ${draftText.length}자)]
+"""
 ${draftText ? draftText : '(아직 작성된 글 없음)'}
+"""
 
 [학습자 질문]
-${cleanedPrompt}`;
+${cleanedPrompt}
+
+※ 위 [현재 작성 중인 글 스냅샷]의 실제 내용을 근거로 구체적인 문장/표현을 짚어 가며, 글 전체를 대신 쓰지 말고 짧은 대안과 이유만 간결하게 답해 주세요.`;
 
     contents.push({
       role: 'user',
@@ -142,6 +148,7 @@ ${cleanedPrompt}`;
     let aiResponseRaw = '';
     let modelRequested = '';
     let modelVersion = '';
+    let lastErrorDetail = '';
 
     for (const candidateModel of MODEL_CANDIDATES) {
       for (const apiKey of apiKeys) {
@@ -149,7 +156,9 @@ ${cleanedPrompt}`;
           const controller = new AbortController();
           const timeoutId = setTimeout(() => controller.abort(), 18000);
 
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${apiKey}`;
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${encodeURIComponent(
+            apiKey
+          )}`;
           const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -160,7 +169,7 @@ ${cleanedPrompt}`;
               contents,
               generationConfig: {
                 temperature: 0.3,
-                maxOutputTokens: 700,
+                maxOutputTokens: 1024,
               },
             }),
             signal: controller.signal,
@@ -170,15 +179,28 @@ ${cleanedPrompt}`;
 
           if (res.ok) {
             const data = await res.json();
-            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (text && typeof text === 'string' && text.trim().length > 0) {
-              aiResponseRaw = text.trim();
+            const parts = data?.candidates?.[0]?.content?.parts || [];
+            const text = parts
+              .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+              .join('')
+              .trim();
+            if (text.length > 0) {
+              aiResponseRaw = text;
               modelRequested = candidateModel;
               modelVersion = String(data?.modelVersion || candidateModel);
               break;
             }
+            lastErrorDetail = `${candidateModel}: empty_response (${data?.candidates?.[0]?.finishReason || 'unknown'})`;
+          } else {
+            const errJson = await res.json().catch(() => ({}));
+            lastErrorDetail = `${candidateModel}: HTTP ${res.status} ${errJson?.error?.message || ''}`.slice(
+              0,
+              220
+            );
+            console.warn(`[research/habit/ai] ${lastErrorDetail}`);
           }
-        } catch (err) {
+        } catch (err: any) {
+          lastErrorDetail = `${candidateModel}: ${err?.message || 'network_error'}`;
           console.warn(`[research/habit/ai] Model ${candidateModel} attempt failed`, err);
         }
       }
@@ -186,8 +208,12 @@ ${cleanedPrompt}`;
     }
 
     if (!aiResponseRaw) {
+      console.error('[research/habit/ai] All candidates failed. Last error:', lastErrorDetail);
       return NextResponse.json(
-        { error: 'AI 응답이 일시적으로 지연되고 있습니다. 잠시 후 다시 질문해 주세요.' },
+        {
+          error:
+            'AI 응답이 일시적으로 지연되고 있습니다. 잠시 후 다시 질문해 주세요.',
+        },
         { status: 503 }
       );
     }

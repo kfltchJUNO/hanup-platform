@@ -162,6 +162,9 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
           <p>
             <strong>• {t.s1PurposeTitle}</strong> {t.s1PurposeBody}
           </p>
+          <p className="p-3 rounded-lg bg-indigo-50/80 border border-indigo-200/80 text-indigo-950">
+            <strong>• {t.s1AiGuideTitle}</strong> {t.s1AiGuideBody}
+          </p>
           <p>
             <strong>• {t.s1DataTitle}</strong> {t.s1DataBody}
           </p>

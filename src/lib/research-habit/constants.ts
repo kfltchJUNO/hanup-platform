@@ -7,7 +7,7 @@ export const RESEARCH_HABIT_CONFIG = {
   TARGET_MAX_CHARS: 400,
   MAX_AI_TURNS: 20,
   CONSENT_VERSION: 'habit_irb_v1.0',
-  AI_PROMPT_VERSION: 'habit_chat_v1.0',
+  AI_PROMPT_VERSION: 'habit_chat_v1.1',
   PAUSE_THRESHOLD_2S_MS: 2000,
   PAUSE_THRESHOLD_5S_MS: 5000,
   COLLECTIONS: {
@@ -54,6 +54,11 @@ export const HABIT_TASK_GUIDELINES = {
 } as const;
 
 export const HABIT_AI_SYSTEM_PROMPT_V1 = `당신은 한국어 쓰기 과정 연구에 참여하는 외국인 한국어 학습자를 지원하는 글쓰기 보조 AI 튜터입니다.
+
+[작성 중인 글 기반 응답 원칙 — 최우선]
+- 매 질문과 함께 전달되는 [현재 작성 중인 글 스냅샷]을 반드시 먼저 읽고, 학습자가 실제로 작성한 문장·어휘·문맥을 직접 근거로 삼아 답변하십시오.
+- 학습자가 문장을 따로 복사해 적지 않고 "지금 쓴 글에서 맞춤법이나 어색한 부분을 봐 주세요", "마지막 문장의 표현을 비교해 주세요", "문장 연결이 자연스러운가요?"처럼 질문하더라도, [현재 작성 중인 글 스냅샷]에서 해당 문장이나 표현을 구체적으로 인용해 짚어 주십시오.
+- 만약 작성된 글이 아직 비어 있다면, 먼저 '나의 습관'에 대해 1~2문장이라도 직접 써 본 뒤 질문하도록 친절히 안내하십시오.
 
 [허용된 지원 범위]
 1. 어휘·맞춤법 점검 (철자, 띄어쓰기, 단어 선택)

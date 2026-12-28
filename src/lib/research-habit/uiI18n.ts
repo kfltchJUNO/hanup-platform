@@ -40,6 +40,8 @@ export interface HabitPageTranslation {
   s1Subtitle: string;
   s1PurposeTitle: string;
   s1PurposeBody: string;
+  s1AiGuideTitle: string;
+  s1AiGuideBody: string;
   s1DataTitle: string;
   s1DataBody: string;
   s1PrivacyTitle: string;
@@ -116,6 +118,9 @@ export const HABIT_UI_TRANSLATIONS: Record<HabitUiLang, HabitPageTranslation> = 
     s1PurposeTitle: '연구 목적 및 절차:',
     s1PurposeBody:
       '외국인 한국어 학습자가 ‘나의 습관’ 주제로 짧은 글(공백 포함 300~400자)을 작성하는 과정과 AI 보조 도구를 활용하는 방식을 분석하기 위한 학술 연구입니다. (배경 설문 → 글쓰기 → 자기보고 체크리스트 4문항, 총 약 20~30분 소요)',
+    s1AiGuideTitle: 'AI 보조 채팅 이용 안내 (작성 글 기반 답변):',
+    s1AiGuideBody:
+      '글쓰기 화면 옆의 AI 채팅창은 여러분이 현재 작성 중인 글을 자동으로 함께 읽고 답변합니다. 글을 따로 복사해 넣지 않아도 지금 쓴 문장을 바탕으로 어휘·맞춤법 점검, 문법 수정 탐색, 표현 대안 비교, 문장 연결성 확인을 질문할 수 있습니다. (단, 300~400자 글 전체를 대신 써 주지는 않으며, 스스로 고칠 수 있도록 짧은 대안과 이유만 제시합니다.)',
     s1DataTitle: '기록되는 자료:',
     s1DataBody:
       '최종 작성 글, 글쓰기 과정 로그(글자 수 변화, 경과·문장별 작성 시간, 키 입력·삭제·휴지, 붙여넣기 시도), 화면 내 AI 질문·응답 내역, 사후 자기보고 응답이 연구 코드(예: S01)로 저장됩니다.',
@@ -254,6 +259,9 @@ export const HABIT_UI_TRANSLATIONS: Record<HabitUiLang, HabitPageTranslation> = 
     s1PurposeTitle: 'Purpose & Procedure:',
     s1PurposeBody:
       'This academic study examines how learners of Korean write a short essay on “My Habit” (300–400 characters including spaces) and use an in-app AI writing assistant. (Background survey → Writing task → 4-item self-report checklist, approx. 20–30 min total)',
+    s1AiGuideTitle: 'How the AI Assistant Works (Draft-Based Support):',
+    s1AiGuideBody:
+      'The AI chat next to the editor automatically reads your current draft when you ask a question. Without re-typing your essay, you can ask about vocabulary/spelling, grammar fixes, alternative expressions, and sentence flow based on what you wrote. (It will not write the entire essay for you; it provides short alternatives and brief reasons so you can revise on your own.)',
     s1DataTitle: 'Data Collected:',
     s1DataBody:
       'Your final text, writing process logs (character count changes, elapsed & per-sentence writing time, keystrokes, deletions, pauses, paste attempts), in-app AI prompts & responses, and post-task self-report are saved under an anonymized code (e.g., S01).',
@@ -391,6 +399,9 @@ export const HABIT_UI_TRANSLATIONS: Record<HabitUiLang, HabitPageTranslation> = 
     s1PurposeTitle: '研究目的与流程：',
     s1PurposeBody:
       '本研究旨在分析外国韩语学习者围绕“我的习惯”撰写短文（含空格300~400字）的过程及使用AI辅助工具的方式。（背景调查 → 写作任务 → 4项自我报告清单，约需20~30分钟）',
+    s1AiGuideTitle: 'AI 辅助聊天使用说明（基于所写内容回答）：',
+    s1AiGuideBody:
+      '写作区域旁的 AI 聊天框会自动读取您当前正在撰写的文章内容并给出针对性回答。您无需将文章重新复制粘贴到聊天框，即可直接针对已写句子询问词汇/拼写、语法修改、表达比较及句子衔接。（AI 不会代写整篇文章，只会提供简短修改建议与理由供您自主修改。）',
     s1DataTitle: '记录的数据：',
     s1DataBody:
       '最终作文、写作过程日志（字数变化、耗时及逐句写作时间、按键/删除/停顿、粘贴尝试）、页面内AI提问与回答记录、课后自我报告均以匿名研究代码（如 S01）保存。',
@@ -528,6 +539,9 @@ export const HABIT_UI_TRANSLATIONS: Record<HabitUiLang, HabitPageTranslation> = 
     s1PurposeTitle: '研究目的と手順：',
     s1PurposeBody:
       '外国人韓国語学習者が「私の習慣」をテーマに短文（空白込み300〜400字）を作成する過程とAI補助ツールの活用方法を分析する学術研究です。（背景アンケート → 作文 → 自己報告4問、約20〜30分）',
+    s1AiGuideTitle: 'AI補助チャットのご案内（作成中の文章をもとに回答）：',
+    s1AiGuideBody:
+      '作文欄の横にあるAIチャットは、現在入力中の文章を自動で読み取って回答します。文章を改めて入力し直さなくても、書いた内容をもとに語彙・綴り確認、文法修正、表現の比較、文のつながりについて質問できます。（文章全体の代筆は行わず、自分で直せる短い代案と理由のみ提示します。）',
     s1DataTitle: '記録されるデータ：',
     s1DataBody:
       '最終作文、執筆過程ログ（文字数推移、経過・文別作成時間、キー入力・削除・休止、貼り付け試行）、画面内AI質問・回答履歴、事後自己報告が研究コード（例：S01）で保存されます。',
@@ -666,6 +680,9 @@ export const HABIT_UI_TRANSLATIONS: Record<HabitUiLang, HabitPageTranslation> = 
     s1PurposeTitle: 'ရည်ရွယ်ချက်နှင့် လုပ်ငန်းစဉ် -',
     s1PurposeBody:
       'နိုင်ငံခြားသား ကိုရီးယားဘာသာ သင်ယူသူများ “나의 습관 (ကျွန်ုပ်၏အလေ့အထ)” ခေါင်းစဉ်ဖြင့် စာတို (စာလုံး ၃၀၀~၄၀၀) ရေးသားပုံနှင့် AI အကူအညီ သုံးစွဲပုံကို လေ့လာသည့် ပညာရေးသုတေသနဖြစ်ပါသည်။ (နောက်ခံအချက်အလက် → စာရေးသားခြင်း → မေးခွန်း ၄ ခု၊ စုစုပေါင်း မိနစ် ၂၀~၃၀ ခန့်)',
+    s1AiGuideTitle: 'AI အကူအညီ ချတ်အသုံးပြုပုံ (ရေးသားနေသောစာအပေါ် အခြေခံဖြေကြားခြင်း) -',
+    s1AiGuideBody:
+      'စာရေးသားသည့်နေရာဘေးရှိ AI ချတ်သည် သင်လက်ရှိရေးသားနေသောစာကို အလိုအလျောက်ဖတ်ရှုပြီး ဖြေကြားပေးပါသည်။ စာကို ထပ်မံကူးထည့်ရန်မလိုဘဲ ရေးပြီးသားဝါကျများအပေါ် ဝေါဟာရ/စာလုံးပေါင်း၊ သဒ္ဒါပြင်ဆင်မှု၊ အသုံးအနှုန်းနှိုင်းယှဉ်မှုနှင့် ဝါကျချိတ်ဆက်မှုတို့ကို မေးမြန်းနိုင်ပါသည်။ (စာတစ်ပုဒ်လုံးကို ကိုယ်စားမရေးပေးဘဲ အတိုချုံးအကြံပြုချက်နှင့် အကြောင်းရင်းကိုသာ ဖော်ပြပါမည်။)',
     s1DataTitle: 'မှတ်တမ်းတင်မည့် အချက်အလက်များ -',
     s1DataBody:
       'နောက်ဆုံးရေးသားသည့်စာ၊ စာရေးသားမှု မှတ်တမ်း (စာလုံးရေ၊ ကြာချိန်၊ ဝါကျအလိုက်ကြာချိန်၊ ကီးနှိပ်/ဖျက်/ရပ်နားမှု၊ Paste စမ်းသပ်မှု)၊ AI မေးဖြေမှတ်တမ်းနှင့် ကိုယ်တိုင်အစီရင်ခံစာတို့ကို သုတေသနကုဒ် (ဥပမာ S01) ဖြင့် သိမ်းဆည်းပါမည်။',
@@ -804,6 +821,9 @@ export const HABIT_UI_TRANSLATIONS: Record<HabitUiLang, HabitPageTranslation> = 
     s1PurposeTitle: 'Mục đích & Quy trình:',
     s1PurposeBody:
       'Nghiên cứu học thuật nhằm phân tích quá trình người học tiếng Hàn viết bài ngắn về chủ đề “Thói quen của tôi” (300–400 ký tự gồm dấu cách) và cách sử dụng trợ lý AI. (Thông tin nền → Viết bài → Bảng tự báo cáo 4 câu, khoảng 20–30 phút)',
+    s1AiGuideTitle: 'Hướng dẫn dùng AI trợ giúp (Trả lời dựa trên bài bạn đang viết):',
+    s1AiGuideBody:
+      'Khung chat AI bên cạnh ô viết bài sẽ tự động đọc nội dung bạn đang viết để trả lời. Bạn không cần sao chép lại bài viết vào khung chat mà có thể hỏi trực tiếp về từ vựng/chính tả, sửa ngữ pháp, so sánh cách diễn đạt và tính liên kết giữa các câu. (AI sẽ không viết hộ cả bài mà chỉ gợi ý phương án ngắn và giải thích lý do để bạn tự chỉnh sửa.)',
     s1DataTitle: 'Dữ liệu được ghi nhận:',
     s1DataBody:
       'Bài viết cuối cùng, nhật ký quá trình viết (số ký tự, thời gian tổng & theo từng câu, phím bấm/xóa/tạm dừng, thử dán văn bản), lịch sử hỏi đáp AI trên màn hình và bảng tự báo cáo được lưu dưới mã ẩn danh (ví dụ: S01).',
@@ -942,6 +962,9 @@ export const HABIT_UI_TRANSLATIONS: Record<HabitUiLang, HabitPageTranslation> = 
     s1PurposeTitle: 'Objectif et déroulement :',
     s1PurposeBody:
       'Cette étude académique analyse comment les apprenants de coréen rédigent un court texte sur « Mon habitude » (300–400 caractères espaces compris) et utilisent un assistant IA intégré. (Profil → Rédaction → Auto-évaluation en 4 questions, env. 20–30 min)',
+    s1AiGuideTitle: 'Fonctionnement de l’assistant IA (Réponses basées sur votre texte) :',
+    s1AiGuideBody:
+      'Le chat IA situé à côté de l’éditeur lit automatiquement votre brouillon en cours pour vous répondre. Sans avoir à recopier votre texte, vous pouvez demander des vérifications de vocabulaire/orthographe, des corrections grammaticales, des comparaisons d’expressions et la cohérence entre phrases. (L’IA ne rédigera pas le texte entier à votre place ; elle propose uniquement de courtes alternatives et leurs raisons.)',
     s1DataTitle: 'Données recueillies :',
     s1DataBody:
       'Le texte final, les journaux du processus d’écriture (nombre de caractères, durée totale et par phrase, frappes, suppressions, pauses, tentatives de collage), les échanges avec l’IA et l’auto-évaluation sont enregistrés sous un code pseudonymisé (ex. : S01).',
