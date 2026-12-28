@@ -21,6 +21,8 @@ import {
   Copy,
   Check,
   ExternalLink,
+  Trash2,
+  X,
 } from 'lucide-react';
 import {
   AdminParticipantDetailPayload,
@@ -50,6 +52,7 @@ interface AdminPreviewRow {
   mean_sentence_active_sec: number;
   ai_turn_count: number;
   paste_blocked_count: number;
+  text_preview?: string;
   created_at: string;
   completed_at: string | null;
 }
@@ -222,6 +225,74 @@ export default function ResearchAdminPage() {
     useState<AdminParticipantDetailPayload | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+
+  // Safe test-code full delete modal state
+  const [deleteTarget, setDeleteTarget] = useState<AdminPreviewRow | null>(null);
+  const [deleteCheckedPreview, setDeleteCheckedPreview] = useState(false);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const openDeleteModal = (row: AdminPreviewRow) => {
+    setDeleteTarget(row);
+    setDeleteCheckedPreview(false);
+    setDeleteConfirmInput('');
+    setDeleteError(null);
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setDeleteTarget(null);
+    setDeleteCheckedPreview(false);
+    setDeleteConfirmInput('');
+    setDeleteError(null);
+  };
+
+  const handleConfirmDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    setDeleteError(null);
+
+    const normalizedInput = deleteConfirmInput.trim().toUpperCase();
+    const expectedCode = deleteTarget.participant_code.toUpperCase();
+    if (!deleteCheckedPreview) {
+      setDeleteError('글 초반부 미리보기 내용을 확인했다는 체크박스를 먼저 선택해 주세요.');
+      return;
+    }
+    if (normalizedInput !== expectedCode) {
+      setDeleteError(`삭제 확인을 위해 연구 코드 "${expectedCode}"를 정확히 입력해 주세요.`);
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      const res = await fetch('/api/research/admin/export', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: deleteTarget.session_id,
+          confirm_code: normalizedInput,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || '삭제 처리에 실패했습니다.');
+      }
+
+      if (selectedSessionId === deleteTarget.session_id) {
+        setSelectedSessionId(null);
+        setDetailPayload(null);
+      }
+      setDeleteTarget(null);
+      setDeleteCheckedPreview(false);
+      setDeleteConfirmInput('');
+      await loadStats();
+    } catch (err: any) {
+      setDeleteError(err?.message || '삭제 중 오류가 발생했습니다.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const openParticipantDetail = useCallback(async (sessionId: string) => {
     setSelectedSessionId(sessionId);
@@ -445,7 +516,174 @@ export default function ResearchAdminPage() {
     ? rows.findIndex((r) => r.session_id === selectedSessionId)
     : -1;
 
+  const renderDeleteConfirmModal = () => {
+    if (!deleteTarget) return null;
+    const expectedCode = deleteTarget.participant_code.toUpperCase();
+    const codeMatches =
+      deleteConfirmInput.trim().toUpperCase() === expectedCode;
+
+    return (
+      <div
+        className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+        onClick={closeDeleteModal}
+      >
+        <form
+          onSubmit={handleConfirmDelete}
+          onClick={(e) => e.stopPropagation()}
+          className="w-full max-w-lg bg-white rounded-2xl border border-rose-200 shadow-2xl overflow-hidden"
+        >
+          <div className="px-6 py-4 bg-rose-50 border-b border-rose-200 flex items-center justify-between">
+            <div className="flex items-center gap-2 text-rose-800">
+              <Trash2 className="w-5 h-5" />
+              <h3 className="text-base font-extrabold">
+                테스트 코드 전체 영구 삭제 ({deleteTarget.participant_code})
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={closeDeleteModal}
+              className="p-1 rounded-lg text-rose-600 hover:bg-rose-100"
+              aria-label="닫기"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-6 space-y-4 text-xs">
+            <p className="text-slate-700 leading-relaxed">
+              삭제를 진행하면{' '}
+              <strong className="font-mono text-rose-700">
+                {deleteTarget.participant_code}
+              </strong>{' '}
+              코드에 연결된{' '}
+              <strong>
+                배경 설문 · 가명 PII · 최종 작문 · 과정 타임라인 로그 · AI
+                질문/응답 · 자기보고 체크리스트가 모두 영구 삭제
+              </strong>
+              되며 복구할 수 없습니다.
+            </p>
+
+            {/* Step 1: Essay Opening Preview Box */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">
+                <span>
+                  {deleteTarget.nationality} / {deleteTarget.native_language} ·{' '}
+                  {deleteTarget.topik_level === 'none'
+                    ? 'TOPIK 미응시'
+                    : `TOPIK ${deleteTarget.topik_level}급`}
+                </span>
+                <span className="font-mono text-slate-500">
+                  공백포함 {deleteTarget.char_count_with_spaces}자 · AI{' '}
+                  {deleteTarget.ai_turn_count}회
+                </span>
+              </div>
+              <div className="text-[11px] font-bold text-indigo-700">
+                작성 글 초반부 미리보기 (실제 연구 참여자 글인지 반드시 확인하세요)
+              </div>
+              <div className="p-3 rounded-lg bg-white border border-slate-200 text-sm text-slate-800 leading-relaxed whitespace-pre-wrap max-h-36 overflow-y-auto">
+                {deleteTarget.text_preview
+                  ? deleteTarget.text_preview
+                  : '(아직 제출된 작문 원문이 없습니다 — 설문/작성 중 이탈된 테스트 세션)'}
+              </div>
+            </div>
+
+            {/* Step 2: Mandatory Preview Check */}
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-200 bg-amber-50/70 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deleteCheckedPreview}
+                onChange={(e) => setDeleteCheckedPreview(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded text-rose-600 focus:ring-rose-500"
+              />
+              <span className="text-xs font-bold text-amber-950 leading-snug">
+                위 글 초반부 내용을 직접 확인했으며, 실제 연구 참여자가 아닌
+                테스트용 데이터임을 확인했습니다.
+              </span>
+            </label>
+
+            {/* Step 3: Code Type-to-Confirm */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                확인을 위해 삭제할 연구 코드{' '}
+                <code className="font-mono px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                  {expectedCode}
+                </code>
+                를 입력해 주세요
+              </label>
+              <input
+                type="text"
+                value={deleteConfirmInput}
+                onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                placeholder={expectedCode}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+
+            {deleteError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={closeDeleteModal}
+                disabled={isDeleting}
+                className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                disabled={isDeleting || !deleteCheckedPreview || !codeMatches}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-bold transition-colors"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>영구 삭제 중...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{expectedCode} 전체 영구 삭제</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    );
+  };
+
   if (selectedSessionId) {
+    const activeRowForDelete: AdminPreviewRow | null =
+      rows.find((r) => r.session_id === selectedSessionId) ||
+      (detailPayload
+        ? {
+            participant_code: detailPayload.session.participant_code,
+            session_id: detailPayload.session.session_id,
+            status: detailPayload.session.status,
+            nationality: detailPayload.participant?.nationality || '',
+            native_language: detailPayload.participant?.native_language || '',
+            topik_level: detailPayload.participant?.topik_level || '',
+            device_type: detailPayload.participant?.device_type || '',
+            char_count_with_spaces:
+              detailPayload.session.char_count_with_spaces || 0,
+            sentence_count: detailPayload.session.sentence_timings?.length || 0,
+            total_elapsed_sec: 0,
+            active_writing_sec: 0,
+            mean_sentence_active_sec: 0,
+            ai_turn_count: detailPayload.session.ai_turn_count || 0,
+            paste_blocked_count: 0,
+            text_preview: (detailPayload.session.final_text || '').slice(0, 140),
+            created_at: detailPayload.session.created_at,
+            completed_at: detailPayload.session.completed_at,
+          }
+        : null);
+
     return (
       <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto">
@@ -489,9 +727,15 @@ export default function ResearchAdminPage() {
                   void openParticipantDetail(rows[selectedIndex + 1].session_id);
                 }
               }}
+              onRequestDelete={
+                activeRowForDelete
+                  ? () => openDeleteModal(activeRowForDelete)
+                  : undefined
+              }
             />
           )}
         </div>
+        {renderDeleteConfirmModal()}
       </div>
     );
   }
@@ -974,17 +1218,31 @@ export default function ResearchAdminPage() {
                         {r.paste_blocked_count}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void openParticipantDetail(r.session_id);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] border border-indigo-200"
-                        >
-                          <Eye className="w-3 h-3" />
-                          <span>상세 보기</span>
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void openParticipantDetail(r.session_id);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] border border-indigo-200"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>상세</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openDeleteModal(r);
+                            }}
+                            title="테스트 코드 전체 삭제"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] border border-rose-200"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>삭제</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -994,6 +1252,7 @@ export default function ResearchAdminPage() {
           </div>
         </section>
       </div>
+      {renderDeleteConfirmModal()}
     </div>
   );
 }

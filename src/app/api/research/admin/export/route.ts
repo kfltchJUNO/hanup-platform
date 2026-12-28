@@ -197,6 +197,9 @@ export async function GET(req: NextRequest) {
 
       const previewRows = sessions.map((s) => {
         const p = participantsMap.get(s.participant_code);
+        const rawText = (s.final_text || '').trim();
+        const textPreview =
+          rawText.length > 140 ? `${rawText.slice(0, 140)}…` : rawText;
         return {
           participant_code: s.participant_code,
           session_id: s.session_id,
@@ -216,6 +219,7 @@ export async function GET(req: NextRequest) {
           mean_sentence_active_sec: s.process_summary?.mean_sentence_active_sec || 0,
           ai_turn_count: s.ai_turn_count || 0,
           paste_blocked_count: s.process_summary?.paste_blocked_count || 0,
+          text_preview: textPreview,
           created_at: s.created_at,
           completed_at: s.completed_at,
         };
@@ -648,6 +652,110 @@ export async function POST(req: NextRequest) {
     console.error('[research/admin/export] POST PII error:', err);
     return NextResponse.json(
       { error: err?.message || '가명 매핑표 복호화 내보내기 중 오류가 발생했습니다.' },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * Permanently delete a test session (and its subcollections + orphan participant/PII record).
+ * Protected by admin session cookie + explicit participant_code confirmation.
+ */
+export async function DELETE(req: NextRequest) {
+  const cookieVal = req.cookies.get(HABIT_ADMIN_COOKIE_NAME)?.value;
+  if (!verifyAdminSessionCookieValue(cookieVal)) {
+    return NextResponse.json(
+      { error: '연구자 관리자 인증이 필요합니다.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  try {
+    const body = await req.json();
+    const sessionId = typeof body?.session_id === 'string' ? body.session_id.trim() : '';
+    const confirmCode =
+      typeof body?.confirm_code === 'string' ? body.confirm_code.trim().toUpperCase() : '';
+
+    if (!sessionId || !confirmCode) {
+      return NextResponse.json(
+        { error: '삭제할 세션 ID와 확인용 연구 코드가 필요합니다.' },
+        { status: 400 }
+      );
+    }
+
+    const db = getHabitAdminDb();
+    const { COLLECTIONS } = RESEARCH_HABIT_CONFIG;
+    const sessionRef = db.collection(COLLECTIONS.SESSIONS).doc(sessionId);
+    const sessionSnap = await sessionRef.get();
+
+    if (!sessionSnap.exists) {
+      return NextResponse.json(
+        { error: '이미 삭제되었거나 존재하지 않는 세션입니다.' },
+        { status: 404 }
+      );
+    }
+
+    const sessionData = sessionSnap.data() as ResearchHabitSession;
+    const participantCode = String(sessionData.participant_code || '').toUpperCase();
+
+    if (participantCode !== confirmCode) {
+      return NextResponse.json(
+        { error: `입력한 확인 코드(${confirmCode})가 대상 연구 코드(${participantCode})와 일치하지 않습니다.` },
+        { status: 400 }
+      );
+    }
+
+    // 1. Delete all docs in subcollections (`ai_logs`, `process_chunks`)
+    const [aiSnap, chunksSnap] = await Promise.all([
+      sessionRef.collection(COLLECTIONS.SUB_AI_LOGS).get(),
+      sessionRef.collection(COLLECTIONS.SUB_PROCESS_CHUNKS).get(),
+    ]);
+
+    const refsToDelete: FirebaseFirestore.DocumentReference[] = [];
+    aiSnap.forEach((d) => refsToDelete.push(d.ref));
+    chunksSnap.forEach((d) => refsToDelete.push(d.ref));
+    refsToDelete.push(sessionRef);
+
+    // Commit deletes in batches of 400
+    for (let i = 0; i < refsToDelete.length; i += 400) {
+      const batch = db.batch();
+      refsToDelete.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
+
+    // 2. If no other sessions remain for this participant_code, remove participant & PII docs too
+    const remainingSnap = await db
+      .collection(COLLECTIONS.SESSIONS)
+      .where('participant_code', '==', sessionData.participant_code)
+      .limit(1)
+      .get();
+
+    let deletedParticipantDocs = false;
+    if (remainingSnap.empty && sessionData.participant_code) {
+      const pBatch = db.batch();
+      pBatch.delete(
+        db.collection(COLLECTIONS.PARTICIPANTS).doc(sessionData.participant_code)
+      );
+      pBatch.delete(
+        db.collection(COLLECTIONS.PII).doc(sessionData.participant_code)
+      );
+      await pBatch.commit();
+      deletedParticipantDocs = true;
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        deleted_session_id: sessionId,
+        deleted_participant_code: sessionData.participant_code,
+        deleted_participant_docs: deletedParticipantDocs,
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  } catch (err: any) {
+    console.error('[research/admin/export] DELETE error:', err);
+    return NextResponse.json(
+      { error: err?.message || '테스트 데이터 삭제 중 오류가 발생했습니다.' },
       { status: 500 }
     );
   }

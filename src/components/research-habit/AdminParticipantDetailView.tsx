@@ -16,6 +16,7 @@ import {
   ChevronUp,
   Sparkles,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react';
 import {
   HabitAiLog,
@@ -38,6 +39,7 @@ interface AdminParticipantDetailViewProps {
   hasNext: boolean;
   onPrev: () => void;
   onNext: () => void;
+  onRequestDelete?: () => void;
 }
 
 type DetailTab = 'overview' | 'sentences' | 'ai_logs' | 'self_report' | 'timeline';
@@ -82,7 +84,7 @@ const Q4_LABELS: Record<string, string> = {
 
 export const AdminParticipantDetailView: React.FC<
   AdminParticipantDetailViewProps
-> = ({ detail, onBack, hasPrev, hasNext, onPrev, onNext }) => {
+> = ({ detail, onBack, hasPrev, hasNext, onPrev, onNext, onRequestDelete }) => {
   const { participant, session, ai_logs, process_events } = detail;
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [expandedSnapshots, setExpandedSnapshots] = useState<Record<number, boolean>>({});
@@ -168,7 +170,7 @@ export const AdminParticipantDetailView: React.FC<
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleDownloadSingleJson}
@@ -177,6 +179,17 @@ export const AdminParticipantDetailView: React.FC<
             <Download className="w-3.5 h-3.5" />
             <span>{session.participant_code} 개별 JSON</span>
           </button>
+
+          {onRequestDelete && (
+            <button
+              type="button"
+              onClick={onRequestDelete}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>테스트 데이터 삭제</span>
+            </button>
+          )}
 
           <div className="inline-flex items-center rounded-xl border border-slate-300 bg-white overflow-hidden">
             <button
