@@ -25,6 +25,8 @@ interface UseWritingTelemetryOptions {
   sessionId: string;
   sessionToken: string;
   enabled: boolean;
+  pasteBlockedMsg?: string;
+  dropBlockedMsg?: string;
 }
 
 const CHUNK_FLUSH_THRESHOLD = 250;
@@ -38,6 +40,8 @@ export function useWritingTelemetry({
   sessionId,
   sessionToken,
   enabled,
+  pasteBlockedMsg = '외부 텍스트 붙여넣기는 제한되어 있습니다. 직접 입력해 주세요.',
+  dropBlockedMsg = '텍스트 끌어다 놓기(드롭)는 제한되어 있습니다. 직접 입력해 주세요.',
 }: UseWritingTelemetryOptions) {
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
@@ -261,7 +265,7 @@ export function useWritingTelemetry({
         sentence_count: countDelimiters(prevTextRef.current),
         meta: 'shortcut_v',
       });
-      showPasteWarning('외부 텍스트 붙여넣기는 제한되어 있습니다. 직접 입력해 주세요.');
+      showPasteWarning(pasteBlockedMsg);
       return;
     }
 
@@ -370,7 +374,7 @@ export function useWritingTelemetry({
       sentence_count: countDelimiters(prevTextRef.current),
       meta: `paste_len:${pastedLen}`,
     });
-    showPasteWarning('외부 텍스트 붙여넣기는 제한되어 있습니다. 직접 입력해 주세요.');
+    showPasteWarning(pasteBlockedMsg);
   };
 
   const handleDrop = (e: React.DragEvent<HTMLTextAreaElement>) => {
@@ -385,7 +389,7 @@ export function useWritingTelemetry({
       sentence_count: countDelimiters(prevTextRef.current),
       meta: 'drop_blocked',
     });
-    showPasteWarning('텍스트 끌어다 놓기(드롭)는 제한되어 있습니다. 직접 입력해 주세요.');
+    showPasteWarning(dropBlockedMsg);
   };
 
   const recordAiEvent = useCallback(

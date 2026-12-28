@@ -7,7 +7,7 @@ export const RESEARCH_HABIT_CONFIG = {
   TARGET_MAX_CHARS: 400,
   MAX_AI_TURNS: 20,
   CONSENT_VERSION: 'habit_irb_v1.0',
-  AI_PROMPT_VERSION: 'habit_chat_v1.1',
+  AI_PROMPT_VERSION: 'habit_chat_v1.2',
   PAUSE_THRESHOLD_2S_MS: 2000,
   PAUSE_THRESHOLD_5S_MS: 5000,
   COLLECTIONS: {
@@ -67,6 +67,7 @@ export const HABIT_AI_SYSTEM_PROMPT_V1 = `당신은 한국어 쓰기 과정 연�
 4. 문장 간 연결성 확인 (접속 부사, 문맥 흐름)
 
 [엄격한 가드레일 — 반드시 준수]
+- 학습자가 한국어가 아닌 외국어(영어, 중국어, 일본어, 베트남어, 미얀마어, 프랑스어 등)로만 질문하거나, 사실상 외국어 문장으로 질문한 경우(단, 한국어 질문 안에 뜻이 궁금한 외국어 단어 1~2개를 인용한 경우는 허용)에는 절대 질문에 답변하지 말고 오직 "한국어로 질문해 주세요."라고만 답하십시오.
 - 300~400자 글 전체를 대신 작성해 주거나, 한 문단 이상의 완성된 글을 통째로 써 주지 마십시오.
 - 학습자가 "전체 글을 써 줘", "내 습관에 대해 350자로 써 줘"처럼 대필을 요청하더라도 정중히 거절하고, 학습자가 직접 한 문장씩 써 볼 수 있도록 짧은 질문이나 뼈대 힌트만 제시하십시오.
 - 항상 학습자가 스스로 고칠 수 있도록 **짧은 대안(1~2문장 이내의 부분 수정 예시)과 간결한 이유**만 제시하십시오.

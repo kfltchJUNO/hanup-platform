@@ -16,7 +16,9 @@ import {
   HABIT_TASK_GUIDELINES,
   RESEARCH_HABIT_CONFIG,
 } from '../../lib/research-habit/constants';
+import { HABIT_WRITING_UI_I18N } from '../../lib/research-habit/writingUiI18n';
 import { useWritingTelemetry } from '../../lib/research-habit/useWritingTelemetry';
+import { HabitUiLang } from '../../types/researchHabit';
 
 interface ChatMessage {
   id: string;
@@ -27,6 +29,7 @@ interface ChatMessage {
 }
 
 interface HabitWritingStepProps {
+  uiLang: HabitUiLang;
   participantCode: string;
   sessionId: string;
   sessionToken: string;
@@ -41,12 +44,15 @@ function formatMMSS(sec: number): string {
 }
 
 export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
+  uiLang,
   participantCode,
   sessionId,
   sessionToken,
   maxAiTurns,
   onWritingSubmitted,
 }) => {
+  const w = HABIT_WRITING_UI_I18N[uiLang] || HABIT_WRITING_UI_I18N.ko;
+
   const [text, setText] = useState<string>('');
   const [lastAutoSavedAt, setLastAutoSavedAt] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -66,6 +72,8 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
     sessionId,
     sessionToken,
     enabled: true,
+    pasteBlockedMsg: w.pasteBlockedMsg,
+    dropBlockedMsg: w.dropBlockedMsg,
   });
 
   // Restore local auto-draft if participant refreshed during writing
@@ -125,7 +133,7 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
     const prompt = chatInput.trim();
     if (!prompt || isAiLoading) return;
     if (remainingTurns <= 0) {
-      setAiError(`허용된 최대 질문 횟수(${maxAiTurns}회)를 모두 사용했습니다.`);
+      setAiError(w.maxTurnsErr(maxAiTurns));
       return;
     }
 
@@ -199,15 +207,16 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
     setSubmitError(null);
 
     if (text.trim().length < 50) {
-      setSubmitError(
-        '글이 너무 짧습니다. 권장 분량(공백 포함 300~400자)에 맞추어 충분히 작성한 뒤 제출해 주세요.'
-      );
+      setSubmitError(w.errTooShort);
       return;
     }
 
     if (charCountWithSpaces < RESEARCH_HABIT_CONFIG.TARGET_MIN_CHARS) {
       const proceed = window.confirm(
-        `현재 글자 수가 ${charCountWithSpaces}자(공백 포함)로 권장 최소 분량(${RESEARCH_HABIT_CONFIG.TARGET_MIN_CHARS}자)보다 적습니다. 그래도 이대로 제출하시겠습니까?`
+        w.confirmUnderMin(
+          charCountWithSpaces,
+          RESEARCH_HABIT_CONFIG.TARGET_MIN_CHARS
+        )
       );
       if (!proceed) return;
     }
@@ -255,23 +264,31 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
     }
   };
 
+  // Sample Korean questions (stay in Korean because questions to the AI must be in Korean)
   const quickPrompts = [
     '방금 쓴 글에서 맞춤법이나 띄어쓰기 오류가 있나요?',
     '제가 쓴 문장 중 어색한 부분의 표현 대안 2~3가지를 비교해 주세요.',
     '지금까지 쓴 문장들의 연결과 흐름이 자연스러운가요?',
   ];
 
+  const allowedKeys: Array<keyof typeof w.allowedUses> = [
+    'vocab_spelling',
+    'grammar',
+    'alternatives',
+    'cohesion',
+  ];
+
   return (
     <div className="space-y-5">
-      {/* Task Prompt Header */}
+      {/* Task Prompt Header — Task title & 3 Korean prompt instructions intentionally remain in Korean */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-mono text-xs font-bold border border-indigo-200">
-              코드 {participantCode}
+              {w.codeBadge} {participantCode}
             </span>
             <h2 className="text-lg font-extrabold text-slate-900">
-              쓰기 과제: 「{HABIT_TASK_GUIDELINES.title}」
+              {w.taskHeaderPrefix} 「{HABIT_TASK_GUIDELINES.title}」
             </h2>
           </div>
 
@@ -285,18 +302,17 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>공백 포함</span>
+              <span>{w.charWithSpaces}</span>
               <span className="font-mono text-sm">{charCountWithSpaces}</span>
-              <span>자</span>
+              {w.charUnit && <span>{w.charUnit}</span>}
               <span className="text-[11px] font-medium text-slate-500 ml-1">
-                (권장 {RESEARCH_HABIT_CONFIG.TARGET_MIN_CHARS}~
-                {RESEARCH_HABIT_CONFIG.TARGET_MAX_CHARS}자)
+                ({w.recommendedRange})
               </span>
             </div>
 
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700">
               <Clock className="w-3.5 h-3.5 text-slate-500" />
-              <span>경과 시간</span>
+              <span>{w.elapsedTime}</span>
               <span className="font-mono text-sm">
                 {formatMMSS(telemetry.elapsedSec)}
               </span>
@@ -304,6 +320,7 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
           </div>
         </div>
 
+        {/* Korean Writing Task Prompt (Kept strictly in Korean for task validity) */}
         <ul className="text-sm text-slate-700 space-y-1 bg-slate-50 rounded-xl p-3.5 border border-slate-200/80">
           {HABIT_TASK_GUIDELINES.instructions.map((line, i) => (
             <li key={i} className="flex items-start gap-2">
@@ -320,11 +337,11 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
         <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-slate-800">
-              글 작성 영역
+              {w.editorAreaTitle}
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
               <ShieldAlert className="w-3.5 h-3.5" />
-              외부 텍스트 붙여넣기 제한 (직접 입력)
+              {w.pasteRestrictedBadge}
             </span>
           </div>
 
@@ -344,17 +361,17 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
             onPaste={telemetry.handlePaste}
             onDrop={telemetry.handleDrop}
             rows={14}
-            placeholder="여기에 ‘나의 습관’에 대한 글을 직접 입력해 주세요. 문장이 끝날 때마다 마침표(.), 물음표(?), 느낌표(!)를 사용해 주세요."
+            placeholder={w.editorPlaceholder}
             className="w-full p-4 rounded-xl border border-slate-300 text-slate-900 text-[15px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y min-h-[320px]"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span>
               {lastAutoSavedAt
-                ? `브라우저 임시 저장됨 (${lastAutoSavedAt})`
-                : '작성 중인 내용은 30초마다 브라우저에 임시 저장됩니다.'}
+                ? `${w.autoSavedAtPrefix} (${lastAutoSavedAt})`
+                : w.autoSaveHint}
             </span>
-            <span>문장 끝 부호(., ?, !) 기준으로 문장이 구분됩니다.</span>
+            <span>{w.sentenceDelimiterHint}</span>
           </div>
 
           {submitError && (
@@ -374,12 +391,12 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>글 및 작성 로그 저장 중...</span>
+                  <span>{w.submitBtnLoading}</span>
                 </>
               ) : (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>글 제출하고 자기보고 체크리스트로 이동</span>
+                  <span>{w.submitBtn}</span>
                 </>
               )}
             </button>
@@ -393,34 +410,50 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-indigo-600" />
                 <h3 className="text-sm font-bold text-slate-900">
-                  AI 글쓰기 보조 채팅
+                  {w.aiPanelTitle}
                 </h3>
               </div>
               <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                남은 질문 {remainingTurns}/{maxAiTurns}회
+                {w.remainingTurnsLabel(remainingTurns, maxAiTurns)}
               </span>
             </div>
 
-            {/* Allowed Scope & Draft Auto-Link Notice */}
+            {/* Allowed Scope & Draft Auto-Link Notice (Translated for difficult UI terms) */}
             <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
-                <span>✓ 왼쪽 작성 글 자동 연동 (질문 시 현재 글 기반 답변)</span>
-                <span className="font-mono shrink-0">현재 {charCountWithSpaces}자</span>
+                <span>{w.autoLinkBadge}</span>
+                <span className="font-mono shrink-0">
+                  {w.currentCharsBadge(charCountWithSpaces)}
+                </span>
               </div>
+
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
                 <Info className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                <span>허용된 AI 활용 범위 (글 전체 대필 불가)</span>
+                <span>{w.allowedScopeTitle}</span>
               </div>
+
               <div className="grid grid-cols-2 gap-1.5">
-                {HABIT_TASK_GUIDELINES.allowedAiUses.map((u) => (
-                  <div
-                    key={u.key}
-                    className="text-[11px] text-slate-600 bg-slate-50 px-2 py-1 rounded-lg border border-slate-100"
-                    title={u.desc}
-                  >
-                    • {u.label}
-                  </div>
-                ))}
+                {allowedKeys.map((k) => {
+                  const item = w.allowedUses[k];
+                  return (
+                    <div
+                      key={k}
+                      className="text-[11px] text-slate-700 bg-slate-50 px-2 py-1.5 rounded-lg border border-slate-100 leading-tight"
+                      title={item.desc}
+                    >
+                      <div className="font-bold">• {item.label}</div>
+                      {uiLang !== 'ko' && (
+                        <div className="text-[10px] text-slate-500 mt-0.5">
+                          {item.desc}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="text-[11px] font-bold text-indigo-700 bg-indigo-50/80 border border-indigo-200/70 px-2.5 py-1 rounded-lg">
+                {w.koreanOnlyNotice}
               </div>
             </div>
           </div>
@@ -428,12 +461,9 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
           {/* Chat Thread */}
           <div className="p-4 space-y-3 h-[340px] overflow-y-auto bg-slate-50/40">
             {chatMessages.length === 0 ? (
-              <div className="space-y-3 text-center py-6">
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  왼쪽에 작성 중인 글을 AI가 자동으로 함께 읽고 답변합니다.
-                  <br />
-                  글을 따로 복사해 넣지 않아도 맞춤법·문법·표현 대안·연결성을
-                  자유롭게 질문해 보세요. (글 전체 대필은 불가합니다.)
+              <div className="space-y-3 text-center py-4">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {w.chatEmptyGuide}
                 </p>
                 <div className="flex flex-col gap-1.5">
                   {quickPrompts.map((qp) => (
@@ -466,7 +496,8 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
                     {msg.text}
                   </div>
                   <span className="text-[10px] text-slate-400 mt-1 px-1">
-                    {msg.role === 'user' ? '나' : 'AI 튜터'} · {msg.timestamp}
+                    {msg.role === 'user' ? w.userLabel : w.aiLabel} ·{' '}
+                    {msg.timestamp}
                   </span>
                 </div>
               ))
@@ -475,7 +506,7 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
             {isAiLoading && (
               <div className="flex items-center gap-2 text-xs text-slate-500 px-2">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
-                <span>AI가 답변을 정리하고 있습니다...</span>
+                <span>{w.aiThinking}</span>
               </div>
             )}
             <div ref={chatEndRef} />
@@ -505,8 +536,8 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
               disabled={isAiLoading || remainingTurns <= 0}
               placeholder={
                 remainingTurns > 0
-                  ? '예: "아침마다 일찍 일어나려고 노력해요"에서 더 자연스러운 표현이 있나요? (Enter 전송)'
-                  : '이 세션의 AI 질문 횟수를 모두 사용했습니다.'
+                  ? w.chatInputPlaceholder
+                  : w.chatInputDisabled
               }
               className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none disabled:bg-slate-100"
             />
@@ -514,7 +545,7 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
               type="submit"
               disabled={isAiLoading || !chatInput.trim() || remainingTurns <= 0}
               className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white transition-colors shrink-0"
-              aria-label="AI에게 질문 보내기"
+              aria-label="Send"
             >
               <Send className="w-4 h-4" />
             </button>

@@ -96,6 +96,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Korean-only question guard: if the prompt has no Korean Hangul syllables at all,
+    // do not answer and reply strictly with "한국어로 질문해 주세요." (no quota deduction)
+    const hasKoreanHangul = /[가-힣]/.test(cleanedPrompt);
+    if (!hasKoreanHangul) {
+      const nowIso = new Date().toISOString();
+      return NextResponse.json({
+        success: true,
+        blocked_non_korean: true,
+        turn_index: currentTurns,
+        remaining_turns: Math.max(0, maxTurns - currentTurns),
+        ai_response: '한국어로 질문해 주세요.',
+        model_version: 'guard_korean_only_v1',
+        requested_at: nowIso,
+        responded_at: nowIso,
+        latency_ms: 0,
+      });
+    }
+
     const apiKeys = getGeminiKeys();
     if (apiKeys.length === 0) {
       return NextResponse.json(

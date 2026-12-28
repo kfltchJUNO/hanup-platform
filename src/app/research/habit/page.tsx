@@ -218,6 +218,7 @@ export default function ResearchHabitPage() {
 
         {step === 'writing' && session && (
           <HabitWritingStep
+            uiLang={uiLang}
             participantCode={session.participant_code}
             sessionId={session.session_id}
             sessionToken={session.session_token}
