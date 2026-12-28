@@ -117,6 +117,13 @@ export const HeaderNavbar: React.FC = () => {
     }
   };
 
+  if (
+    pathname?.startsWith('/research/habit') ||
+    pathname?.startsWith('/research/admin')
+  ) {
+    return null;
+  }
+
   const navLinks = getNavLinks();
 
   return (

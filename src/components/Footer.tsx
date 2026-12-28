@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   RotateCcw,
   FileText,
@@ -15,7 +16,15 @@ import { useHanUp } from '../context/HanUpContext';
 import { HanUpLogo } from './HanUpLogo';
 
 export function Footer() {
+  const pathname = usePathname();
   const { openLegalModal } = useHanUp();
+
+  if (
+    pathname?.startsWith('/research/habit') ||
+    pathname?.startsWith('/research/admin')
+  ) {
+    return null;
+  }
 
   return (
     <footer className="bg-slate-900 text-slate-400 text-xs py-10 border-t border-slate-800 mt-16 print:hidden">

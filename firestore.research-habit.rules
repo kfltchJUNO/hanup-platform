@@ -1,0 +1,30 @@
+// ============================================================================
+// Firebase Console > Firestore Database > 규칙(Rules)에 추가할 스니펫
+// 기존 규칙 블록(`match /databases/{database}/documents { ... }`) 내부 하단에 붙여넣어 주세요.
+//
+// [보안 원칙]
+// `/research/habit` 및 `/research/admin`의 모든 읽기·쓰기는
+// Next.js 서버 Route Handler (`firebase-admin` SDK)만 수행합니다.
+// 따라서 브라우저(클라이언트 SDK)에서의 직접 읽기·쓰기는 100% 차단합니다.
+// ============================================================================
+
+    // ── 한국어 쓰기 과정 연구 ('나의 습관') 전용 격리 컬렉션 ──
+    // 클라이언트 직접 접근 전면 차단 (Admin SDK 서버 API 전용)
+    match /research_habit_meta/{docId} {
+      allow read, write: if false;
+    }
+
+    match /research_habit_pii/{participantCode} {
+      allow read, write: if false;
+    }
+
+    match /research_habit_participants/{participantCode} {
+      allow read, write: if false;
+    }
+
+    match /research_habit_sessions/{sessionId} {
+      allow read, write: if false;
+      match /{subcollection=**} {
+        allow read, write: if false;
+      }
+    }
