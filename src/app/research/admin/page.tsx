@@ -84,6 +84,7 @@ export default function ResearchAdminPage() {
   const [qrCardSubtitle, setQrCardSubtitle] = useState(
     '주제: ‘나의 습관’ (300~400자) · 로그인 없이 바로 참여'
   );
+  const [qrCenterLabel, setQrCenterLabel] = useState('연구참여');
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -115,6 +116,38 @@ export default function ResearchAdminPage() {
     const src = `https://api.qrserver.com/v1/create-qr-code/?size=420x420&ecc=H&margin=12&data=${encodeURIComponent(
       cleanUrl
     )}`;
+    const drawCenterBadge = (
+      ctx: CanvasRenderingContext2D,
+      centerX: number,
+      centerY: number,
+      label: string
+    ) => {
+      const cleanLabel = label.trim();
+      if (!cleanLabel) return;
+
+      ctx.font = '900 20px "Pretendard", "Malgun Gothic", sans-serif';
+      const measured = ctx.measureText(cleanLabel).width;
+      const badgeW = Math.max(88, Math.min(184, Math.ceil(measured) + 32));
+      const badgeH = 42;
+      const badgeX = centerX - badgeW / 2;
+      const badgeY = centerY - badgeH / 2;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(badgeX - 6, badgeY - 6, badgeW + 12, badgeH + 12, 14);
+      ctx.fill();
+
+      ctx.fillStyle = '#4f46e5';
+      ctx.beginPath();
+      ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 10);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cleanLabel, centerX, centerY + 1, badgeW - 14);
+    };
+
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -127,8 +160,11 @@ export default function ResearchAdminPage() {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, 480, 480);
         ctx.drawImage(img, 30, 30, 420, 420);
+        drawCenterBadge(ctx, 240, 240, qrCenterLabel);
         const link = document.createElement('a');
-        link.download = 'research_habit_QR_raw.png';
+        link.download = qrCenterLabel.trim()
+          ? `research_habit_QR_${qrCenterLabel.trim()}.png`
+          : 'research_habit_QR_raw.png';
         link.href = canvas.toDataURL('image/png');
         link.click();
         return;
@@ -169,26 +205,8 @@ export default function ResearchAdminPage() {
       const qrY = 160;
       ctx.drawImage(img, qrX, qrY, qrSize, qrSize);
 
-      // Centered badge inside 30% ECC-H tolerance
-      const badgeW = 108;
-      const badgeH = 42;
-      const badgeX = W / 2 - badgeW / 2;
-      const badgeY = qrY + qrSize / 2 - badgeH / 2;
-
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.roundRect(badgeX - 6, badgeY - 6, badgeW + 12, badgeH + 12, 14);
-      ctx.fill();
-
-      ctx.fillStyle = '#4f46e5';
-      ctx.beginPath();
-      ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 10);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 20px "Pretendard", "Malgun Gothic", sans-serif';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('연구참여', W / 2, badgeY + badgeH / 2 + 1);
+      // Optional centered badge inside 30% ECC-H tolerance (omitted when blank)
+      drawCenterBadge(ctx, W / 2, qrY + qrSize / 2, qrCenterLabel);
 
       // Footer instruction & URL
       ctx.textBaseline = 'alphabetic';
@@ -819,11 +837,13 @@ export default function ResearchAdminPage() {
                     alt="연구 참여자 모집 QR 코드"
                     className="w-52 h-52 object-contain"
                   />
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <span className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold ring-4 ring-white shadow-sm">
-                      연구참여
-                    </span>
-                  </div>
+                  {qrCenterLabel.trim() && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <span className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold ring-4 ring-white shadow-sm max-w-[140px] truncate">
+                        {qrCenterLabel.trim()}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <span className="text-[11px] font-semibold text-slate-500">
                   고인식 QR (ECC Level H · 30% 복원 적용)
@@ -888,6 +908,30 @@ export default function ResearchAdminPage() {
                         onChange={(e) => setQrCardSubtitle(e.target.value)}
                         className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      QR 코드 가운데 문구 (비워 두면 가운데 문구 없이 생성 · 권장 2~8자)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        maxLength={14}
+                        value={qrCenterLabel}
+                        onChange={(e) => setQrCenterLabel(e.target.value)}
+                        placeholder="예: 연구참여, 쓰기연구 (비우면 문구 없음)"
+                        className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setQrCenterLabel('')}
+                        disabled={!qrCenterLabel}
+                        className="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 disabled:opacity-40 text-xs font-bold text-slate-700 shrink-0"
+                      >
+                        문구 삭제
+                      </button>
                     </div>
                   </div>
                 </div>
