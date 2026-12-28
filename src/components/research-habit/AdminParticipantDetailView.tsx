@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   HabitAiLog,
+  HabitDraftSnapshot,
   HabitProcessEvent,
   ResearchHabitParticipant,
   ResearchHabitSession,
@@ -30,6 +31,7 @@ export interface AdminParticipantDetailPayload {
   session: ResearchHabitSession;
   ai_logs: HabitAiLog[];
   process_events: HabitProcessEvent[];
+  draft_snapshots?: HabitDraftSnapshot[];
 }
 
 interface AdminParticipantDetailViewProps {
@@ -42,7 +44,13 @@ interface AdminParticipantDetailViewProps {
   onRequestDelete?: () => void;
 }
 
-type DetailTab = 'overview' | 'sentences' | 'ai_logs' | 'self_report' | 'timeline';
+type DetailTab =
+  | 'overview'
+  | 'sentences'
+  | 'ai_logs'
+  | 'snapshots'
+  | 'self_report'
+  | 'timeline';
 
 function msToSec(ms: number | undefined | null): string {
   if (ms === undefined || ms === null) return '-';
@@ -86,6 +94,7 @@ export const AdminParticipantDetailView: React.FC<
   AdminParticipantDetailViewProps
 > = ({ detail, onBack, hasPrev, hasNext, onPrev, onNext, onRequestDelete }) => {
   const { participant, session, ai_logs, process_events } = detail;
+  const draftSnapshots = detail.draft_snapshots || [];
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [expandedSnapshots, setExpandedSnapshots] = useState<Record<number, boolean>>({});
   const [keyEventsOnly, setKeyEventsOnly] = useState<boolean>(true);
@@ -113,16 +122,18 @@ export const AdminParticipantDetailView: React.FC<
   };
 
   const filteredEvents = keyEventsOnly
-    ? process_events.filter((ev) =>
-        [
-          'pause',
-          'sentence_end',
-          'paste_blocked',
-          'blur',
-          'focus',
-          'ai_request',
-          'ai_response',
-        ].includes(ev.type)
+    ? process_events.filter(
+        (ev) =>
+          [
+            'pause',
+            'sentence_end',
+            'paste_blocked',
+            'blur',
+            'focus',
+            'ai_request',
+            'ai_response',
+            'ai_copy',
+          ].includes(ev.type) || (ev.bulk_deleted_chars && ev.bulk_deleted_chars >= 2)
       )
     : process_events;
 
@@ -228,6 +239,11 @@ export const AdminParticipantDetailView: React.FC<
               id: 'ai_logs',
               label: `AI 질문·응답 (${ai_logs.length})`,
               icon: MessageSquare,
+            },
+            {
+              id: 'snapshots',
+              label: `중간 스냅샷 (${draftSnapshots.length})`,
+              icon: FileText,
             },
             { id: 'self_report', label: '자기보고 4문항', icon: ClipboardCheck },
             {
@@ -373,12 +389,12 @@ export const AdminParticipantDetailView: React.FC<
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-100">
-                <div className="text-amber-800 font-semibold">이탈 / 복붙차단 / AI</div>
+                <div className="text-amber-800 font-semibold">복붙 · AI복사 · 일괄삭제</div>
                 <div className="text-sm font-extrabold text-amber-950 font-mono mt-1">
-                  AI {session.ai_turn_count}회 · 복붙 {ps?.paste_blocked_count ?? 0}회
+                  복붙 {ps?.paste_blocked_count ?? 0} · AI복사 {ps?.ai_copy_count ?? 0}회
                 </div>
                 <div className="text-[10px] text-amber-800/80">
-                  포커스 이탈 {ps?.focus_lost_count ?? 0}회 ({msToSec(ps?.focus_lost_ms)})
+                  AI복사 {ps?.ai_copied_chars_total ?? 0}자 · 일괄삭제 {ps?.bulk_delete_count ?? 0}회({ps?.bulk_deleted_chars ?? 0}자) · 이탈 {ps?.focus_lost_count ?? 0}회
                 </div>
               </div>
             </div>
@@ -610,6 +626,56 @@ export const AdminParticipantDetailView: React.FC<
         </div>
       )}
 
+      {/* TAB 3-B: Intermediate Draft Snapshots */}
+      {activeTab === 'snapshots' && (
+        <div className="space-y-3">
+          {draftSnapshots.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+              저장된 중간 초안 스냅샷이 없습니다.
+            </div>
+          ) : (
+            draftSnapshots.map((snap) => (
+              <article
+                key={`${snap.snapshot_seq}_${snap.t_ms}`}
+                className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-mono font-bold">
+                      #{snap.snapshot_seq}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-lg font-mono font-bold text-[11px] ${
+                        snap.trigger === 'ai_response'
+                          ? 'bg-purple-100 text-purple-800'
+                          : snap.trigger === 'sentence_end'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {snap.trigger}
+                    </span>
+                    {snap.meta && (
+                      <span className="font-mono text-slate-500">{snap.meta}</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 font-mono text-[11px] text-slate-500">
+                    <span>경과 {(snap.t_ms / 1000).toFixed(1)}s</span>
+                    <span>·</span>
+                    <span>활성 {(snap.active_ms / 1000).toFixed(1)}s</span>
+                    <span>·</span>
+                    <span>{snap.char_count_with_spaces}자</span>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                  {snap.text || '(빈 초안)'}
+                </p>
+              </article>
+            ))
+          )}
+        </div>
+      )}
+
       {/* TAB 4: Self-Report Checklist (4 Items) */}
       {activeTab === 'self_report' && (
         <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
@@ -750,7 +816,9 @@ export const AdminParticipantDetailView: React.FC<
                   <th className="px-4 py-2.5">이벤트 유형</th>
                   <th className="px-4 py-2.5 text-right">변화량</th>
                   <th className="px-4 py-2.5 text-right">공백포함 글자</th>
-                  <th className="px-4 py-2.5 text-right">문장수</th>
+                  <th className="px-4 py-2.5 text-right">커서(pos)</th>
+                  <th className="px-4 py-2.5 text-center">문서끝</th>
+                  <th className="px-4 py-2.5 text-right">복사/일괄삭제</th>
                   <th className="px-4 py-2.5 text-right">휴지/이탈(초)</th>
                   <th className="px-4 py-2.5">메타</th>
                 </tr>
@@ -758,7 +826,7 @@ export const AdminParticipantDetailView: React.FC<
               <tbody className="divide-y divide-slate-100">
                 {filteredEvents.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
+                    <td colSpan={11} className="px-4 py-8 text-center text-slate-400">
                       표시할 이벤트가 없습니다.
                     </td>
                   </tr>
@@ -773,7 +841,7 @@ export const AdminParticipantDetailView: React.FC<
                       <td className="px-4 py-2">
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[11px] font-bold ${
-                            ev.type === 'paste_blocked'
+                            ev.type === 'paste_blocked' || ev.type === 'ai_copy'
                               ? 'bg-rose-100 text-rose-800'
                               : ev.type === 'sentence_end'
                               ? 'bg-emerald-100 text-emerald-800'
@@ -786,7 +854,7 @@ export const AdminParticipantDetailView: React.FC<
                               : 'bg-slate-100 text-slate-600'
                           }`}
                         >
-                          {ev.type === 'paste_blocked' && (
+                          {(ev.type === 'paste_blocked' || ev.type === 'ai_copy') && (
                             <ShieldAlert className="w-3 h-3" />
                           )}
                           {ev.type}
@@ -796,8 +864,22 @@ export const AdminParticipantDetailView: React.FC<
                       <td className="px-4 py-2 text-right font-mono">
                         {ev.len_with_spaces}
                       </td>
-                      <td className="px-4 py-2 text-right font-mono">
-                        {ev.sentence_count}
+                      <td className="px-4 py-2 text-right font-mono text-slate-600">
+                        {ev.cursor_pos ?? '-'}
+                      </td>
+                      <td className="px-4 py-2 text-center font-mono">
+                        {ev.is_leading_edge === undefined
+                          ? '-'
+                          : ev.is_leading_edge
+                          ? 'Y'
+                          : 'N'}
+                      </td>
+                      <td className="px-4 py-2 text-right font-mono text-rose-700">
+                        {ev.copied_len
+                          ? `복사 ${ev.copied_len}자`
+                          : ev.bulk_deleted_chars
+                          ? `삭제 ${ev.bulk_deleted_chars}자`
+                          : '-'}
                       </td>
                       <td className="px-4 py-2 text-right font-mono">
                         {ev.pause_ms ? `${(ev.pause_ms / 1000).toFixed(2)}s` : '-'}

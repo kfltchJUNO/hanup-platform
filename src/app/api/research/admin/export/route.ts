@@ -9,6 +9,7 @@ import {
 import { RESEARCH_HABIT_CONFIG } from '../../../../../lib/research-habit/constants';
 import {
   HabitAiLog,
+  HabitDraftSnapshot,
   HabitProcessEvent,
   ResearchHabitParticipant,
   ResearchHabitPII,
@@ -70,14 +71,19 @@ async function loadAllAnalysisData(includeSubcollections: boolean) {
 
   const aiLogsBySession = new Map<string, HabitAiLog[]>();
   const eventsBySession = new Map<string, HabitProcessEvent[]>();
+  const snapshotsBySession = new Map<string, HabitDraftSnapshot[]>();
 
   if (includeSubcollections) {
     await Promise.all(
       sessions.map(async (s) => {
         const sRef = db.collection(COLLECTIONS.SESSIONS).doc(s.session_id);
-        const [aiSnap, chunksSnap] = await Promise.all([
+        const [aiSnap, chunksSnap, snapshotsSnap] = await Promise.all([
           sRef.collection(COLLECTIONS.SUB_AI_LOGS).orderBy('turn_index', 'asc').get(),
           sRef.collection(COLLECTIONS.SUB_PROCESS_CHUNKS).orderBy('chunk_index', 'asc').get(),
+          sRef
+            .collection(COLLECTIONS.SUB_DRAFT_SNAPSHOTS)
+            .orderBy('snapshot_seq', 'asc')
+            .get(),
         ]);
 
         const aiList: HabitAiLog[] = [];
@@ -93,6 +99,11 @@ async function loadAllAnalysisData(includeSubcollections: boolean) {
         });
         evList.sort((a, b) => a.t_ms - b.t_ms);
         eventsBySession.set(s.session_id, evList);
+
+        const snapList: HabitDraftSnapshot[] = [];
+        snapshotsSnap.forEach((d) => snapList.push(d.data() as HabitDraftSnapshot));
+        snapList.sort((a, b) => a.snapshot_seq - b.snapshot_seq || a.t_ms - b.t_ms);
+        snapshotsBySession.set(s.session_id, snapList);
       })
     );
   }
@@ -105,6 +116,7 @@ async function loadAllAnalysisData(includeSubcollections: boolean) {
     sessions,
     aiLogsBySession,
     eventsBySession,
+    snapshotsBySession,
   };
 }
 
@@ -147,13 +159,17 @@ export async function GET(req: NextRequest) {
       }
 
       const sessionData = sSnap.data() as ResearchHabitSession;
-      const [participantSnap, aiSnap, chunksSnap] = await Promise.all([
+      const [participantSnap, aiSnap, chunksSnap, snapshotsSnap] = await Promise.all([
         db
           .collection(COLLECTIONS.PARTICIPANTS)
           .doc(sessionData.participant_code)
           .get(),
         sRef.collection(COLLECTIONS.SUB_AI_LOGS).orderBy('turn_index', 'asc').get(),
         sRef.collection(COLLECTIONS.SUB_PROCESS_CHUNKS).orderBy('chunk_index', 'asc').get(),
+        sRef
+          .collection(COLLECTIONS.SUB_DRAFT_SNAPSHOTS)
+          .orderBy('snapshot_seq', 'asc')
+          .get(),
       ]);
 
       const participant = participantSnap.exists
@@ -172,12 +188,17 @@ export async function GET(req: NextRequest) {
       });
       processEvents.sort((a, b) => a.t_ms - b.t_ms);
 
+      const draftSnapshots: HabitDraftSnapshot[] = [];
+      snapshotsSnap.forEach((d) => draftSnapshots.push(d.data() as HabitDraftSnapshot));
+      draftSnapshots.sort((a, b) => a.snapshot_seq - b.snapshot_seq || a.t_ms - b.t_ms);
+
       return NextResponse.json(
         {
           participant,
           session: sessionData,
           ai_logs: aiLogs,
           process_events: processEvents,
+          draft_snapshots: draftSnapshots,
         },
         { headers: { 'Cache-Control': 'no-store' } }
       );
@@ -246,18 +267,24 @@ export async function GET(req: NextRequest) {
     // 1. Full Analysis JSON Bundle (No PII)
     // -----------------------------------------------------------------------
     if (format === 'json') {
-      const { participants, sessions, aiLogsBySession, eventsBySession } =
-        await loadAllAnalysisData(true);
+      const {
+        participants,
+        sessions,
+        aiLogsBySession,
+        eventsBySession,
+        snapshotsBySession,
+      } = await loadAllAnalysisData(true);
 
       const bundle = {
         exported_at: new Date().toISOString(),
-        schema_version: 'research_habit_v1.0',
+        schema_version: 'research_habit_v1.1',
         pii_included: false,
         participants,
         sessions: sessions.map((s) => ({
           ...s,
           ai_logs: aiLogsBySession.get(s.session_id) || [],
           process_events: eventsBySession.get(s.session_id) || [],
+          draft_snapshots: snapshotsBySession.get(s.session_id) || [],
         })),
       };
 
@@ -317,6 +344,13 @@ export async function GET(req: NextRequest) {
         'focus_lost_count',
         'focus_lost_sec',
         'paste_blocked_count',
+        'ai_copy_count',
+        'ai_copied_chars_total',
+        'bulk_delete_count',
+        'bulk_deleted_chars',
+        'leading_edge_edit_count',
+        'non_leading_edge_edit_count',
+        'draft_snapshot_count',
         'ai_turn_count',
         'q1_stages_and_purposes',
         'q1_memo',
@@ -379,6 +413,13 @@ export async function GET(req: NextRequest) {
           ps?.focus_lost_count ?? '',
           ps ? Number((ps.focus_lost_ms / 1000).toFixed(2)) : '',
           ps?.paste_blocked_count ?? '',
+          ps?.ai_copy_count ?? 0,
+          ps?.ai_copied_chars_total ?? 0,
+          ps?.bulk_delete_count ?? 0,
+          ps?.bulk_deleted_chars ?? 0,
+          ps?.leading_edge_edit_count ?? '',
+          ps?.non_leading_edge_edit_count ?? '',
+          s.draft_snapshot_count ?? 0,
           s.ai_turn_count || 0,
           sr ? sr.q1_stages_and_purposes.join('; ') : '',
           sr?.q1_memo || '',
@@ -535,6 +576,10 @@ export async function GET(req: NextRequest) {
         'delta',
         'len_with_spaces',
         'sentence_count',
+        'cursor_pos',
+        'is_leading_edge',
+        'copied_len',
+        'bulk_deleted_chars',
         'pause_ms',
         'meta',
       ];
@@ -553,6 +598,10 @@ export async function GET(req: NextRequest) {
             ev.delta,
             ev.len_with_spaces,
             ev.sentence_count,
+            ev.cursor_pos ?? '',
+            ev.is_leading_edge !== undefined ? (ev.is_leading_edge ? 'Y' : 'N') : '',
+            ev.copied_len ?? '',
+            ev.bulk_deleted_chars ?? '',
             ev.pause_ms ?? '',
             ev.meta || '',
           ]);
@@ -565,6 +614,57 @@ export async function GET(req: NextRequest) {
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="habit_process_events_${stamp}.csv"`,
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. Intermediate Draft Snapshots CSV (60s / sentence_end / ai_response)
+    // -----------------------------------------------------------------------
+    if (format === 'csv_draft_snapshots') {
+      const { sessions, snapshotsBySession } = await loadAllAnalysisData(true);
+
+      const headers = [
+        'participant_code',
+        'session_id',
+        'snapshot_seq',
+        'captured_at',
+        't_ms',
+        'active_ms',
+        'trigger',
+        'char_count_with_spaces',
+        'sentence_count',
+        'meta',
+        'text',
+      ];
+
+      const rows: unknown[][] = [];
+      for (const s of sessions) {
+        const snaps = snapshotsBySession.get(s.session_id) || [];
+        for (const snap of snaps) {
+          rows.push([
+            s.participant_code,
+            s.session_id,
+            snap.snapshot_seq,
+            snap.captured_at,
+            snap.t_ms,
+            snap.active_ms,
+            snap.trigger,
+            snap.char_count_with_spaces,
+            snap.sentence_count,
+            snap.meta || '',
+            snap.text,
+          ]);
+        }
+      }
+
+      const csv = buildCsv(headers, rows);
+      return new NextResponse(csv, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="habit_draft_snapshots_${stamp}.csv"`,
           'Cache-Control': 'no-store',
         },
       });
@@ -705,15 +805,17 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    // 1. Delete all docs in subcollections (`ai_logs`, `process_chunks`)
-    const [aiSnap, chunksSnap] = await Promise.all([
+    // 1. Delete all docs in subcollections (`ai_logs`, `process_chunks`, `draft_snapshots`)
+    const [aiSnap, chunksSnap, snapshotsSnap] = await Promise.all([
       sessionRef.collection(COLLECTIONS.SUB_AI_LOGS).get(),
       sessionRef.collection(COLLECTIONS.SUB_PROCESS_CHUNKS).get(),
+      sessionRef.collection(COLLECTIONS.SUB_DRAFT_SNAPSHOTS).get(),
     ]);
 
     const refsToDelete: FirebaseFirestore.DocumentReference[] = [];
     aiSnap.forEach((d) => refsToDelete.push(d.ref));
     chunksSnap.forEach((d) => refsToDelete.push(d.ref));
+    snapshotsSnap.forEach((d) => refsToDelete.push(d.ref));
     refsToDelete.push(sessionRef);
 
     // Commit deletes in batches of 400

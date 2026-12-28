@@ -4,6 +4,7 @@ import { getHabitAdminDb } from '../../../../../lib/research-habit/firebaseAdmin
 import { verifyParticipantSessionToken } from '../../../../../lib/research-habit/crypto';
 import { RESEARCH_HABIT_CONFIG } from '../../../../../lib/research-habit/constants';
 import {
+  HabitDraftSnapshot,
   HabitProcessEvent,
   HabitProcessSummary,
   HabitSelfReport,
@@ -81,6 +82,48 @@ export async function POST(req: NextRequest) {
     }
 
     // -----------------------------------------------------------------------
+    // Action 1-B: Save intermediate draft snapshot (`draft_snapshots`)
+    // -----------------------------------------------------------------------
+    if (action === 'save_snapshot') {
+      const snap = body.snapshot as HabitDraftSnapshot | undefined;
+      if (!snap || typeof snap.text !== 'string') {
+        return NextResponse.json(
+          { error: '저장할 스냅샷 데이터가 올바르지 않습니다.' },
+          { status: 400 }
+        );
+      }
+
+      const seq = Math.max(1, Math.round(Number(snap.snapshot_seq) || 1));
+      const snapDocId = `snap_${String(seq).padStart(4, '0')}_${Date.now()}`;
+      const record: HabitDraftSnapshot = {
+        snapshot_seq: seq,
+        t_ms: Math.max(0, Math.round(Number(snap.t_ms) || 0)),
+        active_ms: Math.max(0, Math.round(Number(snap.active_ms) || 0)),
+        trigger:
+          snap.trigger === 'sentence_end' || snap.trigger === 'ai_response'
+            ? snap.trigger
+            : 'interval_60s',
+        text: snap.text.slice(0, 8000),
+        char_count_with_spaces: snap.text.length,
+        sentence_count: Math.max(0, Math.round(Number(snap.sentence_count) || 0)),
+        ...(snap.meta ? { meta: String(snap.meta).slice(0, 120) } : {}),
+        captured_at: snap.captured_at || nowIso,
+      };
+
+      const batch = db.batch();
+      batch.set(
+        sessionRef.collection(COLLECTIONS.SUB_DRAFT_SNAPSHOTS).doc(snapDocId),
+        record
+      );
+      batch.update(sessionRef, {
+        draft_snapshot_count: FieldValue.increment(1),
+      });
+      await batch.commit();
+
+      return NextResponse.json({ success: true, snapshot_seq: seq });
+    }
+
+    // -----------------------------------------------------------------------
     // Action 2: Submit final writing + process summary + sentence timings
     // -----------------------------------------------------------------------
     if (action === 'submit_writing') {
@@ -111,6 +154,12 @@ export async function POST(req: NextRequest) {
         ? body.trailing_events.slice(0, 600)
         : [];
 
+      const trailingSnapshots: HabitDraftSnapshot[] = Array.isArray(
+        body.trailing_snapshots
+      )
+        ? body.trailing_snapshots.slice(0, 50)
+        : [];
+
       const batch = db.batch();
       if (trailingEvents.length > 0) {
         const chunkDocId = `chunk_final_${Date.now()}`;
@@ -125,6 +174,22 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      if (trailingSnapshots.length > 0) {
+        trailingSnapshots.forEach((snap, idx) => {
+          const seq = Math.max(1, Math.round(Number(snap.snapshot_seq) || idx + 1));
+          const snapDocId = `snap_${String(seq).padStart(4, '0')}_final_${idx}`;
+          batch.set(
+            sessionRef.collection(COLLECTIONS.SUB_DRAFT_SNAPSHOTS).doc(snapDocId),
+            {
+              ...snap,
+              snapshot_seq: seq,
+              text: String(snap.text || '').slice(0, 8000),
+              captured_at: snap.captured_at || nowIso,
+            }
+          );
+        });
+      }
+
       batch.update(sessionRef, {
         status: 'submitted_writing',
         final_text: finalText,
@@ -136,6 +201,9 @@ export async function POST(req: NextRequest) {
         writing_submitted_at: nowIso,
         ...(trailingEvents.length > 0
           ? { process_chunk_count: FieldValue.increment(1) }
+          : {}),
+        ...(trailingSnapshots.length > 0
+          ? { draft_snapshot_count: FieldValue.increment(trailingSnapshots.length) }
           : {}),
       });
 

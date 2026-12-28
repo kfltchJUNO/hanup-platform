@@ -18,6 +18,7 @@ export const RESEARCH_HABIT_CONFIG = {
     SESSIONS: 'research_habit_sessions',
     SUB_PROCESS_CHUNKS: 'process_chunks',
     SUB_AI_LOGS: 'ai_logs',
+    SUB_DRAFT_SNAPSHOTS: 'draft_snapshots',
   },
 } as const;
 

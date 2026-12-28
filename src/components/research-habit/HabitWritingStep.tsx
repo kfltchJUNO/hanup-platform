@@ -123,7 +123,11 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
   const handleEditorChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const nextVal = e.target.value;
     setText(nextVal);
-    telemetry.handleTextChange(nextVal);
+    telemetry.handleTextChange(
+      nextVal,
+      e.target.selectionStart,
+      e.target.selectionEnd
+    );
   };
 
   const handleAskAi = async (e?: React.FormEvent) => {
@@ -223,8 +227,12 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
 
     setIsSubmitting(true);
     try {
-      const { processSummary, sentenceTimings, trailingEvents } =
-        telemetry.finalizeTelemetry(text);
+      const {
+        processSummary,
+        sentenceTimings,
+        trailingEvents,
+        trailingSnapshots,
+      } = telemetry.finalizeTelemetry(text);
 
       const res = await fetch('/api/research/habit/session', {
         method: 'POST',
@@ -239,6 +247,7 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
           process_summary: processSummary,
           sentence_timings: sentenceTimings,
           trailing_events: trailingEvents,
+          trailing_snapshots: trailingSnapshots,
         }),
       });
 
@@ -355,6 +364,9 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
           <textarea
             value={text}
             onChange={handleEditorChange}
+            onSelect={telemetry.handleSelect}
+            onClick={telemetry.handleSelect}
+            onKeyUp={telemetry.handleSelect}
             onCompositionStart={telemetry.handleCompositionStart}
             onCompositionEnd={telemetry.handleCompositionEnd}
             onKeyDown={telemetry.handleKeyDown}
@@ -487,6 +499,18 @@ export const HabitWritingStep: React.FC<HabitWritingStepProps> = ({
                   }`}
                 >
                   <div
+                    onCopy={() => {
+                      if (msg.role === 'assistant') {
+                        const selected =
+                          typeof window !== 'undefined'
+                            ? window.getSelection()?.toString() || ''
+                            : '';
+                        telemetry.recordAiCopy(
+                          selected.length > 0 ? selected.length : msg.text.length,
+                          msg.turnIndex
+                        );
+                      }
+                    }}
                     className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
                       msg.role === 'user'
                         ? 'bg-indigo-600 text-white rounded-br-sm'

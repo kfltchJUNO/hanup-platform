@@ -1105,7 +1105,23 @@ export default function ResearchAdminPage() {
                   키·삭제·휴지 타임라인 CSV
                 </div>
                 <div className="text-[11px] text-slate-600 mt-0.5">
-                  ms 단위 입력·삭제·휴지·문장종료·복붙차단·이탈 전체 이벤트
+                  cursor_pos·leading_edge·AI복사·일괄삭제 포함 전체 이벤트
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => triggerDownload('csv_draft_snapshots')}
+              className="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition-colors"
+            >
+              <FileSpreadsheet className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-sm font-bold text-slate-900">
+                  중간 초안 스냅샷 CSV
+                </div>
+                <div className="text-[11px] text-slate-600 mt-0.5">
+                  60초 간격·문장 완료·AI 응답 직후 초안 변화 이력 전체
                 </div>
               </div>
             </button>

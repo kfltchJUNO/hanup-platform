@@ -24,7 +24,8 @@ export type HabitProcessEventType =
   | 'blur'
   | 'focus'
   | 'ai_request'
-  | 'ai_response';
+  | 'ai_response'
+  | 'ai_copy';
 
 /**
  * 1. 가명처리 PII 분리 컬렉션 (`research_habit_pii/{participant_code}`)
@@ -77,8 +78,30 @@ export interface HabitProcessEvent {
   delta: number; // 글자 수 변화량 (+N / -N / 0)
   len_with_spaces: number; // 이벤트 직후 공백 포함 글자 수
   sentence_count: number; // 이벤트 직후 문장 구분 기호(., ?, !) 기준 문장 수
+  cursor_pos?: number; // 에디터 커서 위치 (selectionStart)
+  is_leading_edge?: boolean; // 문서 끝(Leading Edge)에서의 입력·수정 여부
+  copied_len?: number; // AI 응답 영역 복사 시도 글자 수 (type === 'ai_copy')
+  bulk_deleted_chars?: number; // 에디터 선택 영역 일괄 삭제 글자 수 (2자 이상 일괄 삭제 시)
   pause_ms?: number; // 직전 입력 대비 휴지 시간(ms)
   meta?: string; // 부가 정보 (예: key name, delimiter '.', clipboard_len)
+}
+
+/**
+ * 3-2. 중간 초안 스냅샷 (`research_habit_sessions/{session_id}/draft_snapshots/{snap_id}`)
+ * - 변경이 있을 때 60초 간격, sentence_end 직후, ai_response 직후 자동 저장
+ */
+export type HabitSnapshotTrigger = 'interval_60s' | 'sentence_end' | 'ai_response';
+
+export interface HabitDraftSnapshot {
+  snapshot_seq: number; // 1, 2, 3, ...
+  t_ms: number;
+  active_ms: number;
+  trigger: HabitSnapshotTrigger;
+  text: string;
+  char_count_with_spaces: number;
+  sentence_count: number;
+  meta?: string; // 예: 'sentence_3', 'turn_1'
+  captured_at: string; // ISO 8601
 }
 
 /**
@@ -117,6 +140,12 @@ export interface HabitProcessSummary {
   focus_lost_count: number;
   focus_lost_ms: number;
   paste_blocked_count: number;
+  ai_copy_count?: number; // AI 응답 영역 텍스트 복사 시도 횟수
+  ai_copied_chars_total?: number; // AI 응답 영역 복사 시도 누적 글자 수
+  bulk_delete_count?: number; // 에디터 선택 영역 일괄 삭제(2자 이상) 횟수
+  bulk_deleted_chars?: number; // 에디터 선택 영역 일괄 삭제 누적 글자 수
+  leading_edge_edit_count?: number; // 문서 끝(Leading Edge) 입력·수정 이벤트 수
+  non_leading_edge_edit_count?: number; // 문서 내부 복귀(Non-Leading Edge) 수정 이벤트 수
   sentence_count: number;
   mean_sentence_elapsed_sec: number;
   mean_sentence_active_sec: number;
@@ -185,6 +214,7 @@ export interface ResearchHabitSession {
   process_summary: HabitProcessSummary | null;
   sentence_timings: HabitSentenceTiming[];
   process_chunk_count: number;
+  draft_snapshot_count?: number;
 
   // AI 호출 카운트 (원문은 ai_logs 하위 컬렉션에 통합 저장)
   ai_turn_count: number;
