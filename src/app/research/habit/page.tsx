@@ -1,28 +1,37 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2, FileEdit, ShieldCheck, Sparkles } from 'lucide-react';
+import { CheckCircle2, FileEdit, Globe, ShieldCheck, Sparkles } from 'lucide-react';
 import {
   ConsentAndProfileStep,
   RegistrationResult,
 } from '../../../components/research-habit/ConsentAndProfileStep';
 import { HabitWritingStep } from '../../../components/research-habit/HabitWritingStep';
 import { SelfReportChecklistStep } from '../../../components/research-habit/SelfReportChecklistStep';
+import {
+  HABIT_UI_LANGUAGES,
+  HABIT_UI_TRANSLATIONS,
+} from '../../../lib/research-habit/uiI18n';
+import { HabitBilingualLang, HabitUiLang } from '../../../types/researchHabit';
 
 type HabitFlowStep = 'consent' | 'writing' | 'self_report' | 'done';
 
 interface PersistedHabitSession extends RegistrationResult {
   step: HabitFlowStep;
   finalText?: string;
+  uiLang?: HabitUiLang;
 }
 
 const SESSION_STORAGE_KEY = 'research_habit_active_session_v1';
 
 export default function ResearchHabitPage() {
+  const [uiLang, setUiLang] = useState<HabitUiLang>('ko');
   const [step, setStep] = useState<HabitFlowStep>('consent');
   const [session, setSession] = useState<RegistrationResult | null>(null);
   const [finalText, setFinalText] = useState<string>('');
   const [hydrated, setHydrated] = useState(false);
+
+  const t = HABIT_UI_TRANSLATIONS[uiLang] || HABIT_UI_TRANSLATIONS.ko;
 
   // Restore active session on accidental page refresh (same browser tab)
   useEffect(() => {
@@ -30,6 +39,9 @@ export default function ResearchHabitPage() {
       const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as PersistedHabitSession;
+        if (parsed?.uiLang && HABIT_UI_TRANSLATIONS[parsed.uiLang]) {
+          setUiLang(parsed.uiLang);
+        }
         if (parsed?.participant_code && parsed?.session_id && parsed?.session_token) {
           setSession({
             participant_code: parsed.participant_code,
@@ -52,7 +64,8 @@ export default function ResearchHabitPage() {
   const persistSession = (
     nextStep: HabitFlowStep,
     nextSession: RegistrationResult | null,
-    nextFinalText?: string
+    nextFinalText?: string,
+    nextUiLang?: HabitUiLang
   ) => {
     try {
       if (!nextSession) {
@@ -63,6 +76,7 @@ export default function ResearchHabitPage() {
         ...nextSession,
         step: nextStep,
         finalText: nextFinalText ?? finalText,
+        uiLang: nextUiLang ?? uiLang,
       };
       window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -70,31 +84,38 @@ export default function ResearchHabitPage() {
     }
   };
 
+  const handleSelectUiLang = (code: HabitUiLang) => {
+    setUiLang(code);
+    if (session) {
+      persistSession(step, session, finalText, code);
+    }
+  };
+
   const handleRegistered = (reg: RegistrationResult) => {
     setSession(reg);
     setStep('writing');
-    persistSession('writing', reg, '');
+    persistSession('writing', reg, '', uiLang);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleWritingSubmitted = (submittedText: string) => {
     setFinalText(submittedText);
     setStep('self_report');
-    persistSession('self_report', session, submittedText);
+    persistSession('self_report', session, submittedText, uiLang);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleCompleted = () => {
     setStep('done');
-    persistSession('done', session, finalText);
+    persistSession('done', session, finalText, uiLang);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const stepsMeta: { id: HabitFlowStep; num: number; label: string }[] = [
-    { id: 'consent', num: 1, label: '동의 · 배경 설문' },
-    { id: 'writing', num: 2, label: '글쓰기 (‘나의 습관’)' },
-    { id: 'self_report', num: 3, label: '자기보고 체크리스트' },
-    { id: 'done', num: 4, label: '참여 완료' },
+    { id: 'consent', num: 1, label: t.steps.consent },
+    { id: 'writing', num: 2, label: t.steps.writing },
+    { id: 'self_report', num: 3, label: t.steps.self_report },
+    { id: 'done', num: 4, label: t.steps.done },
   ];
 
   const currentIdx = stepsMeta.findIndex((s) => s.id === step);
@@ -102,14 +123,53 @@ export default function ResearchHabitPage() {
   if (!hydrated) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">
-        연구 화면을 준비하고 있습니다...
+        {t.loadingText}
       </div>
     );
   }
 
+  const effectiveSelfReportLang: HabitBilingualLang =
+    uiLang !== 'ko' ? uiLang : session?.bilingual_lang || 'en';
+
   return (
-    <div className="min-h-screen bg-slate-50 py-6 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto space-y-6">
+    <div className="min-h-screen bg-slate-50 py-5 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-5xl mx-auto space-y-5">
+        {/* Top Translation Language Bar (Flag + Short Code: KO, EN, ZH, JP, MY, VI, FR) */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+            <Globe className="w-4 h-4 text-indigo-600 shrink-0" />
+            <span>{t.langBarLabel}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {HABIT_UI_LANGUAGES.map((langItem) => {
+              const active = uiLang === langItem.code;
+              return (
+                <button
+                  key={langItem.code}
+                  type="button"
+                  onClick={() => handleSelectUiLang(langItem.code)}
+                  title={`${langItem.nativeName} (${langItem.shortCode})`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                    active
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-200'
+                  }`}
+                >
+                  <span className="text-sm leading-none" aria-hidden="true">
+                    {langItem.flag}
+                  </span>
+                  <span className="font-mono tracking-tight">
+                    {langItem.shortCode}
+                  </span>
+                  <span className="hidden md:inline font-medium opacity-90">
+                    {langItem.nativeName}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Minimal Distraction-Free Research Header */}
         <header className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -118,11 +178,9 @@ export default function ResearchHabitPage() {
             </div>
             <div>
               <h1 className="text-base sm:text-lg font-extrabold text-slate-900">
-                한국어 쓰기 과정 연구 자료 수집
+                {t.pageTitle}
               </h1>
-              <p className="text-xs text-slate-500">
-                과제: 나의 습관 (공백 포함 300~400자) · 연구 전용 독립 환경
-              </p>
+              <p className="text-xs text-slate-500">{t.pageSubtitle}</p>
             </div>
           </div>
 
@@ -152,7 +210,10 @@ export default function ResearchHabitPage() {
 
         {/* Main Step Body */}
         {step === 'consent' && (
-          <ConsentAndProfileStep onRegistered={handleRegistered} />
+          <ConsentAndProfileStep
+            uiLang={uiLang}
+            onRegistered={handleRegistered}
+          />
         )}
 
         {step === 'writing' && session && (
@@ -170,7 +231,7 @@ export default function ResearchHabitPage() {
             participantCode={session.participant_code}
             sessionId={session.session_id}
             sessionToken={session.session_token}
-            initialLang={session.bilingual_lang}
+            initialLang={effectiveSelfReportLang}
             finalText={finalText}
             onCompleted={handleCompleted}
           />
@@ -183,18 +244,17 @@ export default function ResearchHabitPage() {
             </div>
             <div className="space-y-2">
               <h2 className="text-2xl font-extrabold text-slate-900">
-                연구 참여가 모두 완료되었습니다
+                {t.doneTitle}
               </h2>
               <p className="text-sm text-slate-600 leading-relaxed">
-                소중한 시간을 내어 한국어 쓰기 과제와 자기보고 체크리스트에
-                참여해 주셔서 진심으로 감사합니다.
+                {t.doneDesc}
               </p>
             </div>
 
             <div className="inline-flex flex-col sm:flex-row items-center gap-3 px-5 py-3.5 rounded-2xl bg-slate-50 border border-slate-200">
               <div className="flex items-center gap-2 text-xs text-slate-600">
                 <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                <span>발급된 고유 연구 코드:</span>
+                <span>{t.doneCodeLabel}</span>
                 <strong className="font-mono text-base text-indigo-700">
                   {session.participant_code}
                 </strong>
@@ -202,14 +262,14 @@ export default function ResearchHabitPage() {
               <span className="hidden sm:inline text-slate-300">|</span>
               <div className="flex items-center gap-1.5 text-xs text-slate-500">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                <span>세션 ID: {session.session_id}</span>
+                <span>
+                  {t.doneSessionLabel} {session.session_id}
+                </span>
               </div>
             </div>
 
             <p className="text-xs text-slate-500 leading-relaxed">
-              입력하신 이름과 학번은 암호화되어 분석 자료와 분리 보관되며, 모든
-              글쓰기 자료는 위 연구 코드로 안전하게 저장되었습니다. 이제 창을
-              닫으셔도 됩니다.
+              {t.doneFooter}
             </p>
           </div>
         )}

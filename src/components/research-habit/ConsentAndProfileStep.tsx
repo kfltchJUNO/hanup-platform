@@ -18,11 +18,13 @@ import {
   NATIVE_LANGUAGE_OPTIONS,
   TOPIK_LEVEL_OPTIONS,
 } from '../../lib/research-habit/constants';
+import { HABIT_UI_TRANSLATIONS } from '../../lib/research-habit/uiI18n';
 import {
   HabitBilingualLang,
   HabitDeviceType,
   HabitInputMethod,
   HabitTopikLevel,
+  HabitUiLang,
 } from '../../types/researchHabit';
 
 export interface RegistrationResult {
@@ -34,19 +36,23 @@ export interface RegistrationResult {
 }
 
 interface ConsentAndProfileStepProps {
+  uiLang: HabitUiLang;
   onRegistered: (result: RegistrationResult) => void;
 }
 
 export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
+  uiLang,
   onRegistered,
 }) => {
+  const t = HABIT_UI_TRANSLATIONS[uiLang] || HABIT_UI_TRANSLATIONS.ko;
+
   const [consentChecked, setConsentChecked] = useState(false);
 
   // Separated PII (encrypted server-side)
   const [fullName, setFullName] = useState('');
   const [studentId, setStudentId] = useState('');
 
-  // Research background profile
+  // Research background profile — ALWAYS stored as canonical Korean values for researcher view
   const [nationality, setNationality] = useState<string>('중국');
   const [nationalityOther, setNationalityOther] = useState('');
   const [nativeLanguage, setNativeLanguage] = useState<string>('중국어');
@@ -80,11 +86,11 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
     setErrorMsg(null);
 
     if (!consentChecked) {
-      setErrorMsg('사전 고지 내용을 읽고 자발적 참여에 동의해 주세요.');
+      setErrorMsg(t.errConsent);
       return;
     }
     if (!fullName.trim() || !studentId.trim()) {
-      setErrorMsg('이름과 학번을 모두 입력해 주세요.');
+      setErrorMsg(t.errPii);
       return;
     }
 
@@ -121,7 +127,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || '등록 처리에 실패했습니다.');
+        throw new Error(data.error || t.errSubmitFallback);
       }
 
       onRegistered({
@@ -132,9 +138,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
         max_ai_turns: data.max_ai_turns,
       });
     } catch (err: any) {
-      setErrorMsg(
-        err?.message || '서버 연결 중 오류가 발생했습니다. 다시 시도해 주세요.'
-      );
+      setErrorMsg(err?.message || t.errSubmitFallback);
     } finally {
       setIsSubmitting(false);
     }
@@ -149,40 +153,23 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              1. 연구 안내 및 자발적 참여 동의
-            </h2>
-            <p className="text-xs text-slate-500">
-              한국어 쓰기 과정 및 생성형 AI 활용 양상 연구
-            </p>
+            <h2 className="text-lg font-bold text-slate-900">{t.s1Title}</h2>
+            <p className="text-xs text-slate-500">{t.s1Subtitle}</p>
           </div>
         </div>
 
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 space-y-2.5 leading-relaxed">
           <p>
-            <strong>• 연구 목적 및 절차:</strong> 외국인 한국어 학습자가
-            ‘나의 습관’ 주제로 짧은 글(공백 포함 300~400자)을 작성하는 과정과
-            AI 보조 도구를 활용하는 방식을 분석하기 위한 학술 연구입니다.
-            (배경 설문 → 글쓰기 → 자기보고 체크리스트 4문항, 총 약 20~30분 소요)
+            <strong>• {t.s1PurposeTitle}</strong> {t.s1PurposeBody}
           </p>
           <p>
-            <strong>• 기록되는 자료:</strong> 최종 작성 글, 글쓰기 과정
-            로그(글자 수 변화, 경과·문장별 작성 시간, 키 입력·삭제·휴지,
-            붙여넣기 시도), 화면 내 AI 질문·응답 내역, 사후 자기보고 응답이
-            연구 코드(예: <code className="font-mono font-bold">S01</code>)로
-            저장됩니다.
+            <strong>• {t.s1DataTitle}</strong> {t.s1DataBody}
           </p>
           <p>
-            <strong>• 가명처리 및 개인정보 보호:</strong> 입력하신 이름과
-            학번은 참여 확인 목적 외에 사용되지 않으며, 서버에서 즉시 암호화되어
-            분석용 자료와 물리적으로 분리 보관됩니다. 연구 분석 및 논문 발표 시
-            개인을 식별할 수 있는 정보는 일절 공개되지 않습니다.
+            <strong>• {t.s1PrivacyTitle}</strong> {t.s1PrivacyBody}
           </p>
           <p>
-            <strong>• 자발적 참여 및 철회:</strong> 참여는 전적으로
-            자발적이며, 참여 여부나 글쓰기 내용은 수업 성적·평가에 어떠한
-            불이익도 주지 않습니다. 원할 경우 언제든 참여를 중단하거나 자료
-            삭제를 요청할 수 있습니다.
+            <strong>• {t.s1VoluntaryTitle}</strong> {t.s1VoluntaryBody}
           </p>
         </div>
 
@@ -194,8 +181,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
             className="mt-1 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
           />
           <span className="text-sm font-semibold text-slate-800">
-            위 연구 안내 및 개인정보 분리·가명처리, 작성 과정·AI 대화 기록 수집
-            내용을 충분히 이해하였으며 자발적으로 참여하는 것에 동의합니다.
+            {t.s1ConsentCheckbox}
             <span className="text-rose-600 ml-1">*</span>
           </span>
         </label>
@@ -208,60 +194,50 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
             <Lock className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              2. 참여 확인 정보 (암호화 분리 보관)
-            </h2>
-            <p className="text-xs text-slate-500">
-              이름과 학번은 AES-256 암호화되어 분석용 데이터와 완전히 분리되며,
-              분석에는 자동 발급되는 고유 연구 코드(S01, S02…)만 사용됩니다.
-            </p>
+            <h2 className="text-lg font-bold text-slate-900">{t.s2Title}</h2>
+            <p className="text-xs text-slate-500">{t.s2Subtitle}</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              이름 (성명) <span className="text-rose-600">*</span>
+              {t.s2NameLabel} <span className="text-rose-600">*</span>
             </label>
             <input
               type="text"
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              placeholder="예: 홍길동 / WANG MING"
+              placeholder={t.s2NamePlaceholder}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              학번 <span className="text-rose-600">*</span>
+              {t.s2StudentIdLabel} <span className="text-rose-600">*</span>
             </label>
             <input
               type="text"
               required
               value={studentId}
               onChange={(e) => setStudentId(e.target.value)}
-              placeholder="예: 2024123456"
+              placeholder={t.s2StudentIdPlaceholder}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
         </div>
       </section>
 
-      {/* 3. 연구 배경 정보 (비식별 코드와 연결) */}
+      {/* 3. 연구 배경 정보 (비식별 코드와 연결 — 저장 값은 항상 표준 한국어) */}
       <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
             <UserCheck className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              3. 학습자 배경 정보 (연구 코드 연결)
-            </h2>
-            <p className="text-xs text-slate-500">
-              선택한 모국어에 따라 마지막 자기보고 체크리스트가 한국어+모국어로
-              함께 표시됩니다.
-            </p>
+            <h2 className="text-lg font-bold text-slate-900">{t.s3Title}</h2>
+            <p className="text-xs text-slate-500">{t.s3Subtitle}</p>
           </div>
         </div>
 
@@ -269,7 +245,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
           {/* 국적 */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              국적 <span className="text-rose-600">*</span>
+              {t.nationalityLabel} <span className="text-rose-600">*</span>
             </label>
             <select
               value={nationality}
@@ -278,7 +254,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
             >
               {NATIONALITY_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {t.nationalities[opt] || opt}
                 </option>
               ))}
             </select>
@@ -287,7 +263,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
                 type="text"
                 value={nationalityOther}
                 onChange={(e) => setNationalityOther(e.target.value)}
-                placeholder="국적을 직접 입력해 주세요"
+                placeholder={t.nationalityOtherPlaceholder}
                 className="mt-2 w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             )}
@@ -296,7 +272,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
           {/* 모국어 */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              모국어 (제1언어) <span className="text-rose-600">*</span>
+              {t.nativeLanguageLabel} <span className="text-rose-600">*</span>
             </label>
             <select
               value={nativeLanguage}
@@ -305,7 +281,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
             >
               {NATIVE_LANGUAGE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t.nativeLanguages[opt.value] || opt.label}
                 </option>
               ))}
             </select>
@@ -314,7 +290,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
           {/* TOPIK 급수 */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              TOPIK 급수 <span className="text-rose-600">*</span>
+              {t.topikLabel} <span className="text-rose-600">*</span>
             </label>
             <select
               value={topikLevel}
@@ -323,7 +299,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
             >
               {TOPIK_LEVEL_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t.topikOptions[opt.value] || opt.label}
                 </option>
               ))}
             </select>
@@ -332,7 +308,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
           {/* 한국어 학습 기간 */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              총 한국어 학습 기간 (개월) <span className="text-rose-600">*</span>
+              {t.durationLabel} <span className="text-rose-600">*</span>
             </label>
             <input
               type="number"
@@ -341,7 +317,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
               required
               value={studyDurationMonths}
               onChange={(e) => setStudyDurationMonths(e.target.value)}
-              placeholder="예: 18"
+              placeholder={t.durationPlaceholder}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
@@ -349,7 +325,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
           {/* 성별 */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              성별 <span className="text-rose-600">*</span>
+              {t.genderLabel} <span className="text-rose-600">*</span>
             </label>
             <div className="grid grid-cols-3 gap-2">
               {GENDER_OPTIONS.map((g) => (
@@ -363,7 +339,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
                       : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                   }`}
                 >
-                  {g}
+                  {t.genders[g] || g}
                 </button>
               ))}
             </div>
@@ -372,7 +348,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
           {/* 연령대 */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              연령대 <span className="text-rose-600">*</span>
+              {t.ageGroupLabel} <span className="text-rose-600">*</span>
             </label>
             <select
               value={ageGroup}
@@ -381,7 +357,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
             >
               {AGE_GROUP_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {t.ageGroups[opt] || opt}
                 </option>
               ))}
             </select>
@@ -390,27 +366,21 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
           {/* 사용 기기 */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              현재 사용 기기 <span className="text-rose-600">*</span>
+              {t.deviceLabel} <span className="text-rose-600">*</span>
             </label>
             <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { v: 'pc', l: 'PC/노트북' },
-                  { v: 'tablet', l: '태블릿' },
-                  { v: 'mobile', l: '모바일' },
-                ] as { v: HabitDeviceType; l: string }[]
-              ).map((item) => (
+              {(['pc', 'tablet', 'mobile'] as HabitDeviceType[]).map((v) => (
                 <button
-                  key={item.v}
+                  key={v}
                   type="button"
-                  onClick={() => setDeviceType(item.v)}
+                  onClick={() => setDeviceType(v)}
                   className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-colors ${
-                    deviceType === item.v
+                    deviceType === v
                       ? 'bg-indigo-600 text-white border-indigo-600'
                       : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                   }`}
                 >
-                  {item.l}
+                  {t.devices[v] || v}
                 </button>
               ))}
             </div>
@@ -419,27 +389,23 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
           {/* 입력 방식 */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              입력 방식 <span className="text-rose-600">*</span>
+              {t.inputMethodLabel} <span className="text-rose-600">*</span>
             </label>
             <div className="grid grid-cols-3 gap-2">
               {(
-                [
-                  { v: 'physical_keyboard', l: '물리 키보드' },
-                  { v: 'touch_keyboard', l: '터치 자판' },
-                  { v: 'other', l: '기타' },
-                ] as { v: HabitInputMethod; l: string }[]
-              ).map((item) => (
+                ['physical_keyboard', 'touch_keyboard', 'other'] as HabitInputMethod[]
+              ).map((v) => (
                 <button
-                  key={item.v}
+                  key={v}
                   type="button"
-                  onClick={() => setInputMethod(item.v)}
+                  onClick={() => setInputMethod(v)}
                   className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-colors ${
-                    inputMethod === item.v
+                    inputMethod === v
                       ? 'bg-indigo-600 text-white border-indigo-600'
                       : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                   }`}
                 >
-                  {item.l}
+                  {t.inputMethods[v] || v}
                 </button>
               ))}
             </div>
@@ -449,28 +415,21 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
         {/* 한글 타자 자가 숙련도 */}
         <div className="pt-2 border-t border-slate-100">
           <label className="block text-sm font-semibold text-slate-700 mb-2">
-            한글 타자 자가 숙련도 (1: 매우 서툼 ~ 5: 매우 능숙함){' '}
-            <span className="text-rose-600">*</span>
+            {t.typingLabel} <span className="text-rose-600">*</span>
           </label>
           <div className="grid grid-cols-5 gap-2">
-            {[
-              { n: 1, label: '1 매우 서툼' },
-              { n: 2, label: '2 서툼' },
-              { n: 3, label: '3 보통' },
-              { n: 4, label: '4 능숙함' },
-              { n: 5, label: '5 매우 능숙' },
-            ].map((item) => (
+            {[1, 2, 3, 4, 5].map((n, idx) => (
               <button
-                key={item.n}
+                key={n}
                 type="button"
-                onClick={() => setTypingProficiency(item.n)}
+                onClick={() => setTypingProficiency(n)}
                 className={`py-2.5 px-1.5 rounded-xl text-xs font-semibold border transition-colors ${
-                  typingProficiency === item.n
+                  typingProficiency === n
                     ? 'bg-indigo-600 text-white border-indigo-600'
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                {item.label}
+                {t.typingLevels[idx]}
               </button>
             ))}
           </div>
@@ -479,8 +438,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
         {/* 생성형 AI 글쓰기 사용 경험 */}
         <div className="pt-2 border-t border-slate-100 space-y-3">
           <label className="block text-sm font-semibold text-slate-700">
-            생성형 AI(ChatGPT, Gemini 등) 글쓰기 사용 경험{' '}
-            <span className="text-rose-600">*</span>
+            {t.genAiLabel} <span className="text-rose-600">*</span>
           </label>
           <div className="flex gap-3">
             <button
@@ -492,7 +450,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
                   : 'bg-white text-slate-700 border-slate-300'
               }`}
             >
-              사용해 본 적 있음
+              {t.genAiYes}
             </button>
             <button
               type="button"
@@ -503,7 +461,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
                   : 'bg-white text-slate-700 border-slate-300'
               }`}
             >
-              사용해 본 적 없음
+              {t.genAiNo}
             </button>
           </div>
 
@@ -511,7 +469,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5">
-                  평소 AI 글쓰기 활용 빈도
+                  {t.genAiFreqLabel}
                 </label>
                 <select
                   value={genAiFreq}
@@ -520,14 +478,14 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
                 >
                   {GENAI_FREQUENCY_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>
-                      {opt}
+                      {t.genAiFrequencies[opt] || opt}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5">
-                  주 사용 목적 (복수 선택 가능)
+                  {t.genAiPurposesLabel}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {GENAI_PURPOSE_OPTIONS.map((purpose) => {
@@ -543,7 +501,7 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
                             : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
                         }`}
                       >
-                        {purpose}
+                        {t.genAiPurposes[purpose] || purpose}
                       </button>
                     );
                   })}
@@ -570,11 +528,11 @@ export const ConsentAndProfileStep: React.FC<ConsentAndProfileStepProps> = ({
           {isSubmitting ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>연구 코드 발급 및 등록 중...</span>
+              <span>{t.submittingBtn}</span>
             </>
           ) : (
             <>
-              <span>동의하고 글쓰기 과제 시작하기</span>
+              <span>{t.submitBtn}</span>
               <ArrowRight className="w-4 h-4" />
             </>
           )}

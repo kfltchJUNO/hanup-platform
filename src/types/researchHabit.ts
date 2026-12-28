@@ -3,7 +3,9 @@
  * Completely isolated data structures for the "나의 습관" writing process study.
  */
 
-export type HabitBilingualLang = 'zh' | 'vi' | 'ja' | 'en';
+export type HabitBilingualLang = 'zh' | 'vi' | 'ja' | 'en' | 'my' | 'fr';
+
+export type HabitUiLang = 'ko' | HabitBilingualLang;
 
 export type HabitTopikLevel = '1' | '2' | '3' | '4' | '5' | '6' | 'none';
 

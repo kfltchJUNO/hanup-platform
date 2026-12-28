@@ -175,27 +175,30 @@ export const SelfReportChecklistStep: React.FC<SelfReportChecklistStepProps> = (
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
             <Languages className="w-3.5 h-3.5 text-slate-500 ml-1.5" />
             {(
               [
-                { code: 'zh', label: '中文' },
-                { code: 'vi', label: 'Tiếng Việt' },
-                { code: 'ja', label: '日本語' },
-                { code: 'en', label: 'English' },
-              ] as { code: HabitBilingualLang; label: string }[]
+                { code: 'en', flag: '🇺🇸', short: 'EN' },
+                { code: 'zh', flag: '🇨🇳', short: 'ZH' },
+                { code: 'ja', flag: '🇯🇵', short: 'JP' },
+                { code: 'my', flag: '🇲🇲', short: 'MY' },
+                { code: 'vi', flag: '🇻🇳', short: 'VI' },
+                { code: 'fr', flag: '🇫🇷', short: 'FR' },
+              ] as { code: HabitBilingualLang; flag: string; short: string }[]
             ).map((item) => (
               <button
                 key={item.code}
                 type="button"
                 onClick={() => setLang(item.code)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold transition-colors ${
                   lang === item.code
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {item.label}
+                <span>{item.flag}</span>
+                <span className="font-mono">{item.short}</span>
               </button>
             ))}
           </div>
